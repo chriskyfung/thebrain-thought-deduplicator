@@ -1,0 +1,4 @@
+# Ignore files for Prettier
+pnpm-lock.yaml
+test_discovery_harness.js
+thebrain_15_thought_deduplicator.html
