@@ -11,8 +11,6 @@ export default [
       'dist',
       'coverage',
       'public/mockServiceWorker.js',
-      'test_discovery_harness.js',
-      'thebrain_15_thought_deduplicator.html',
     ],
   },
   js.configs.recommended,
