@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "entry": ["src/main.tsx", "src/test/setup.ts"],
+  "ignore": ["src/components/ui/*"],
+  "ignoreDependencies": ["react", "react-dom"],
+  "ignoreBinaries": [
+    "vite",
+    "vitest",
+    "tsc",
+    "eslint",
+    "prettier",
+    "husky",
+    "lint-staged",
+    "knip",
+    "msw"
+  ]
+}

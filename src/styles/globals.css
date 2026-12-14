@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brain-50: #eef2ff;
+  --color-brain-100: #e0e7ff;
+  --color-brain-500: #6366f1;
+  --color-brain-600: #4f46e5;
+  --color-brain-700: #4338ca;
+  --color-brain-900: #312e81;
+
+  /* shadcn/ui semantic colors - DARK MODE DEFAULTS (valid CSS colors for Tailwind v4) */
+  --color-background: hsl(222.2 84% 4.9%);
+  --color-foreground: hsl(210 40% 98%);
+
+  --color-popover: hsl(222.2 47.4% 11.2%);
+  --color-popover-foreground: hsl(210 40% 98%);
+
+  --color-primary: #4f46e5;
+  --color-primary-foreground: hsl(210 40% 98%);
+
+  --color-secondary: hsl(217.2 32.6% 17.5%);
+  --color-secondary-foreground: hsl(210 40% 98%);
+
+  --color-destructive: hsl(0 62.8% 30.6%);
+  --color-destructive-hover: hsl(0 72% 50%);
+  --color-destructive-subtle: hsl(0 62.8% 30.6%);
+  --color-destructive-subtle-hover: hsl(0 72% 50%);
+  --color-destructive-text: hsl(0 72% 60%);
+  --color-destructive-foreground: hsl(210 40% 98%);
+
+  --color-muted: hsl(217.2 32.6% 17.5%);
+  --color-muted-foreground: hsl(215 20.2% 65.1%);
+
+  --color-accent: hsl(217.2 32.6% 17.5%);
+  --color-accent-foreground: hsl(210 40% 98%);
+
+  --color-border: hsl(217.2 32.6% 17.5%);
+  --color-input: hsl(215.3 25% 26.7%);
+  --color-ring: #6366f1;
+
+  --radius: 0.5rem;
+}
+
+/* Explicit CSS custom properties for Tailwind v4 utility classes */
+:root {
+  --background: hsl(222.2 84% 4.9%);
+  --foreground: hsl(210 40% 98%);
+
+  --primary: #4f46e5;
+  --primary-foreground: hsl(210 40% 98%);
+
+  --secondary: hsl(217.2 32.6% 17.5%);
+  --secondary-foreground: hsl(210 40% 98%);
+
+  --destructive: hsl(0 62.8% 30.6%);
+  --destructive-foreground: hsl(210 40% 98%);
+
+  --muted: hsl(217.2 32.6% 17.5%);
+  --muted-foreground: hsl(215 20.2% 65.1%);
+
+  --accent: hsl(217.2 32.6% 17.5%);
+  --accent-foreground: hsl(210 40% 98%);
+
+  --border: hsl(217.2 32.6% 17.5%);
+  --input: hsl(215.3 25% 26.7%);
+  --ring: #6366f1;
+
+  --radius: 0.5rem;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.glass-panel {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.animate-status-pulse {
+  animation: status-pulse 1.5s ease-in-out infinite;
+}
