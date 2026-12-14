@@ -5,5 +5,6 @@
     "baseUri": "/proxy"
   },
   "liveServer.settings.cors": true,
-  "liveServer.settings.NoBrowser": true
+  "liveServer.settings.NoBrowser": true,
+  "liveServer.settings.port": 5500
 }
