@@ -1,7 +1,9 @@
 {
   "liveServer.settings.proxy": {
     "enable": true,
-    "proxyUri": "http://localhost:8001",
+    "proxyUri": "http://localhost:11522",
     "baseUri": "/proxy"
-  }
+  },
+  "liveServer.settings.cors": true,
+  "liveServer.settings.NoBrowser": true
 }
