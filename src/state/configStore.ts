@@ -68,18 +68,12 @@ export const useConfigStore = create<ConfigState>()(
             },
           },
         })),
-      setAvailableBrains: (brains) =>
-        set((state) => ({
-          availableBrains: brains,
-          config:
-            brains.length === 0
-              ? {
-                  ...state.config,
-                  brainA: { id: '', label: '' },
-                  brainB: { id: '', label: '' },
-                }
-              : state.config,
-        })),
+      // Catalogue-only setter: refreshing `availableBrains` must never alter
+      // `config.brainA/brainB` (the persisted user selection). An empty or
+      // misshapen fetch clears the dropdown options, not the saved brains.
+      // See commit 7741a58 (reverted here): wiping config here destroyed the
+      // persisted selection on demo exit and on any transient empty response.
+      setAvailableBrains: (brains) => set({ availableBrains: brains }),
       loadBrains: async (override?) => {
         const { config } = get();
         const client = createTheBrainClient({
@@ -93,22 +87,24 @@ export const useConfigStore = create<ConfigState>()(
             ? (data as Record<string, unknown>)['brains']
             : (data as Record<string, unknown>)['items'] || [];
         const brains = Array.isArray(normalized) ? normalized : [];
-        const mapped = brains.map((b: unknown) => {
+        // Drop entries without a usable id (null/non-object rows, misshapen
+        // shapes). An id-less entry would render as the empty-value placeholder
+        // option and collide with "Select Brain …".
+        const mapped = brains.flatMap((b: unknown) => {
+          if (!b || typeof b !== 'object') return [];
           const r = b as Record<string, unknown>;
-          return {
-            id:
-              typeof r['id'] === 'string'
-                ? r['id']
-                : typeof r['brainId'] === 'string'
-                  ? r['brainId']
-                  : '',
-            name:
-              typeof r['name'] === 'string'
-                ? r['name']
-                : typeof r['title'] === 'string'
-                  ? r['title']
-                  : '',
-          };
+          const id =
+            typeof r['id'] === 'string'
+              ? r['id']
+              : typeof r['brainId'] === 'string'
+                ? r['brainId']
+                : '';
+          if (!id) return [];
+          const name =
+            (typeof r['name'] === 'string' && r['name']) ||
+            (typeof r['title'] === 'string' && r['title']) ||
+            id;
+          return [{ id, name }];
         });
         get().setAvailableBrains(mapped);
       },

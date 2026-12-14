@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { setupServer } from 'msw/node';
+import { http, HttpResponse } from 'msw';
 import { handlers } from '@/data/mocks/handlers.js';
+import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
 import { useConfigStore } from './configStore.js';
 import type { Config } from './configStore.js';
 
@@ -13,8 +15,11 @@ afterEach(() => {
     config: defaultTestConfig,
     availableBrains: [],
   });
+  localStorage.removeItem(STORAGE_KEY);
 });
 afterAll(() => server.close());
+
+const STORAGE_KEY = 'thebrain-config-storage';
 
 const defaultTestConfig: Config = {
   baseUrl: 'http://localhost:8001/api',
@@ -32,6 +37,97 @@ describe('configStore', () => {
     const { availableBrains } = useConfigStore.getState();
     expect(availableBrains.length).toBe(4);
     expect(availableBrains[0]).toEqual({ id: 'brain-alpha-001', name: 'Main Knowledge Base' });
+  });
+
+  it('setAvailableBrains([]) clears the catalogue without wiping config.brainA/brainB', () => {
+    useConfigStore.setState({
+      config: {
+        ...defaultTestConfig,
+        brainA: { id: 'real-a', label: 'Real A' },
+        brainB: { id: 'real-b', label: 'Real B' },
+      },
+      availableBrains: MOCK_BRAINS,
+    });
+
+    useConfigStore.getState().setAvailableBrains([]);
+
+    const { availableBrains, config } = useConfigStore.getState();
+    expect(availableBrains).toEqual([]);
+    expect(config.brainA).toEqual({ id: 'real-a', label: 'Real A' });
+    expect(config.brainB).toEqual({ id: 'real-b', label: 'Real B' });
+  });
+
+  it('restoreConfig then setAvailableBrains([]) persists and preserves the restored config', async () => {
+    const snapshot: Config = {
+      baseUrl: 'http://localhost:9999/api',
+      apiKey: 'restored-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.getState().restoreConfig(snapshot);
+    useConfigStore.getState().setAvailableBrains([]);
+
+    expect(useConfigStore.getState().config).toEqual(snapshot);
+    expect(useConfigStore.getState().availableBrains).toEqual([]);
+
+    // zustand persist may delay the storage write by one macrotask; yield to it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+      state: { config: Config };
+    };
+    expect(persisted.state.config).toEqual(snapshot);
+  });
+
+  it('loadBrains with an empty response preserves config', async () => {
+    server.use(http.get('http://localhost:8001/api/brains', () => HttpResponse.json([])));
+    useConfigStore.setState({ config: defaultTestConfig });
+
+    await useConfigStore.getState().loadBrains();
+
+    const { availableBrains, config } = useConfigStore.getState();
+    expect(availableBrains).toEqual([]);
+    expect(config).toEqual(defaultTestConfig);
+  });
+
+  it('loadBrains with a misshapen response preserves config', async () => {
+    server.use(
+      http.get('http://localhost:8001/api/brains', () => HttpResponse.json({ unexpected: [] }))
+    );
+    useConfigStore.setState({ config: defaultTestConfig });
+
+    await useConfigStore.getState().loadBrains();
+
+    const { availableBrains, config } = useConfigStore.getState();
+    expect(availableBrains).toEqual([]);
+    expect(config).toEqual(defaultTestConfig);
+  });
+
+  it('loadBrains drops entries without a usable id', async () => {
+    server.use(
+      http.get('http://localhost:8001/api/brains', () =>
+        HttpResponse.json([
+          { id: 'brain-x', name: 'Brain X' },
+          { name: 'No Id' },
+          { brainId: 'brain-y', title: 'Brain Y' },
+          null,
+          { id: 'brain-z' },
+        ])
+      )
+    );
+    useConfigStore.setState({
+      config: { ...defaultTestConfig, brainA: { id: 'real-a', label: 'Real A' } },
+    });
+
+    await useConfigStore.getState().loadBrains();
+
+    const { availableBrains, config } = useConfigStore.getState();
+    expect(availableBrains).toEqual([
+      { id: 'brain-x', name: 'Brain X' },
+      { id: 'brain-y', name: 'Brain Y' },
+      { id: 'brain-z', name: 'brain-z' },
+    ]);
+    // Selection survives the catalogue refresh.
+    expect(config.brainA).toEqual({ id: 'real-a', label: 'Real A' });
   });
 
   it('testApiConnection reaches /api/app/state (no double /api) when baseUrl omits /api', async () => {
