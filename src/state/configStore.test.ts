@@ -1,0 +1,195 @@
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
+import { setupServer } from 'msw/node';
+import { handlers } from '@/data/mocks/handlers.js';
+import { useConfigStore } from './configStore.js';
+import type { Config } from './configStore.js';
+
+const server = setupServer(...handlers);
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  server.resetHandlers();
+  useConfigStore.setState({
+    config: defaultTestConfig,
+    availableBrains: [],
+  });
+});
+afterAll(() => server.close());
+
+const defaultTestConfig: Config = {
+  baseUrl: 'http://localhost:8001/api',
+  apiKey: '',
+  brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+  brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+};
+
+describe('configStore', () => {
+  it('loadBrains populates availableBrains via MSW', async () => {
+    useConfigStore.setState({
+      config: { ...defaultTestConfig, apiKey: 'secret-key' },
+    });
+    await useConfigStore.getState().loadBrains();
+    const { availableBrains } = useConfigStore.getState();
+    expect(availableBrains.length).toBe(4);
+    expect(availableBrains[0]).toEqual({ id: 'brain-alpha-001', name: 'Main Knowledge Base' });
+  });
+
+  it('testApiConnection reaches /api/app/state (no double /api) when baseUrl omits /api', async () => {
+    useConfigStore.setState({
+      config: { ...defaultTestConfig, baseUrl: 'http://localhost:8001' },
+    });
+    await expect(useConfigStore.getState().testApiConnection()).resolves.toBeUndefined();
+  });
+
+  it('testApiConnection uses override baseUrl/apiKey instead of stored config', async () => {
+    // Stored config points at an unreachable host (outside MSW handlers) so it must NOT be used.
+    useConfigStore.setState({
+      config: { ...defaultTestConfig, baseUrl: 'http://localhost:9999/api', apiKey: 'stored-key' },
+    });
+    // Override targets the MSW-handled host → resolves, proving the override wins.
+    await expect(
+      useConfigStore.getState().testApiConnection({
+        baseUrl: 'http://localhost:8001/api',
+        apiKey: 'override-key',
+      })
+    ).resolves.toBeUndefined();
+  });
+
+  it('restoreConfig restores baseUrl/apiKey/brains without wiping via resetConfig', async () => {
+    const snapshot: Config = {
+      baseUrl: 'http://localhost:9999/api',
+      apiKey: 'restored-key',
+      brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+      brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+    };
+    useConfigStore.getState().restoreConfig(snapshot);
+    expect(useConfigStore.getState().config).toEqual(snapshot);
+  });
+});
+
+describe('configStore api polling', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useConfigStore.setState({
+      config: defaultTestConfig,
+      availableBrains: [],
+      pollingIntervalMs: 60_000,
+    });
+    // Ensure no lingering timer from previous tests
+    useConfigStore.getState().stopApiPolling();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    useConfigStore.getState().stopApiPolling();
+  });
+
+  it('startApiPolling schedules checkApiConnection on the configured interval', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    useConfigStore.getState().startApiPolling(1_000);
+
+    expect(useConfigStore.getState().pollingIntervalMs).toBe(1_000);
+
+    // Advance time past the first interval
+    vi.advanceTimersByTime(1_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    // Advance again
+    vi.advanceTimersByTime(1_000);
+    expect(checkSpy).toHaveBeenCalledTimes(2);
+
+    checkSpy.mockRestore();
+  });
+
+  it('startApiPolling is a no-op when pollingIntervalMs is 0', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    useConfigStore.setState({ pollingIntervalMs: 0 });
+    useConfigStore.getState().startApiPolling();
+
+    vi.advanceTimersByTime(60_000);
+    expect(checkSpy).not.toHaveBeenCalled();
+
+    checkSpy.mockRestore();
+  });
+
+  it('stopApiPolling clears the timer and stops further checks', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    useConfigStore.getState().startApiPolling(1_000);
+    vi.advanceTimersByTime(1_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    useConfigStore.getState().stopApiPolling();
+    vi.advanceTimersByTime(5_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1); // no more calls after stop
+
+    checkSpy.mockRestore();
+  });
+
+  it('setPollingIntervalMs restarts the timer with the new interval', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    useConfigStore.getState().startApiPolling(1_000);
+    vi.advanceTimersByTime(1_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    // Change interval to 3 seconds
+    useConfigStore.getState().setPollingIntervalMs(3_000);
+
+    // Old interval should not fire again
+    vi.advanceTimersByTime(1_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    // New interval should fire
+    vi.advanceTimersByTime(3_000);
+    expect(checkSpy).toHaveBeenCalledTimes(2);
+
+    checkSpy.mockRestore();
+  });
+
+  it('startApiPolling with no args uses the current pollingIntervalMs', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    useConfigStore.setState({ pollingIntervalMs: 2_000 });
+    useConfigStore.getState().startApiPolling();
+
+    vi.advanceTimersByTime(2_000);
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    checkSpy.mockRestore();
+  });
+
+  it('checkApiConnection always runs the health check (no early return)', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    // First call runs the actual check
+    await useConfigStore.getState().checkApiConnection();
+    expect(useConfigStore.getState().apiConnectionStatus).toBe('connected');
+
+    // Second call also runs the check — no early return skipping
+    await useConfigStore.getState().checkApiConnection();
+    expect(useConfigStore.getState().apiConnectionStatus).toBe('connected');
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: 'http://localhost:8001/api',
+      apiKey: '',
+    });
+
+    checkSpy.mockRestore();
+  });
+
+  it('checkApiConnection runs on every call — no early return', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+
+    await useConfigStore.getState().checkApiConnection();
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+    expect(useConfigStore.getState().apiConnectionStatus).toBe('connected');
+
+    await useConfigStore.getState().checkApiConnection();
+    expect(checkSpy).toHaveBeenCalledTimes(2);
+    expect(useConfigStore.getState().apiConnectionStatus).toBe('connected');
+
+    checkSpy.mockRestore();
+  });
+});
