@@ -7,13 +7,7 @@ import prettier from 'eslint-config-prettier/flat';
 
 export default [
   {
-    ignores: [
-      'dist',
-      'coverage',
-      'public/mockServiceWorker.js',
-      'test_discovery_harness.js',
-      'thebrain_15_thought_deduplicator.html',
-    ],
+    ignores: ['dist', 'coverage', 'public/mockServiceWorker.js'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
