@@ -7,11 +7,7 @@ import prettier from 'eslint-config-prettier/flat';
 
 export default [
   {
-    ignores: [
-      'dist',
-      'coverage',
-      'public/mockServiceWorker.js',
-    ],
+    ignores: ['dist', 'coverage', 'public/mockServiceWorker.js'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
