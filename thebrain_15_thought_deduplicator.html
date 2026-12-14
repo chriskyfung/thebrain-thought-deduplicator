@@ -105,33 +105,131 @@
       <div class="p-4 border-b border-slate-800 bg-slate-900/80">
         <div class="flex items-center justify-between mb-3">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Target Brains</span>
-          <button onclick="toggleConfigModal()" class="text-xs text-indigo-400 hover:text-indigo-300">Edit</button>
+          <button onclick="loadBrainsList()" class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Fetch Brains</span>
+          </button>
         </div>
         
-        <div class="space-y-2 text-xs">
-          <!-- Brain A -->
-          <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <div class="truncate">
-              <span class="text-[10px] text-indigo-400 uppercase font-mono block">Brain A (Left)</span>
-              <span id="display-brain-a-name" class="font-medium text-slate-200">Main Knowledge Base</span>
+        <div class="space-y-3 text-xs">
+          <!-- Brain A Dropdown -->
+          <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-indigo-400 uppercase font-mono font-semibold">Brain A (Left)</span>
+              <span id="display-brain-a-id" class="text-[10px] font-mono text-slate-500 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 truncate max-w-[110px]" title="Brain ID">brain-alpha-001</span>
             </div>
-            <span id="display-brain-a-id" class="text-[10px] font-mono text-slate-500 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">a1b2-c3d4</span>
+            <select id="select-brain-a" onchange="onBrainSelectionChange('A')" class="w-full bg-slate-900 border border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+              <option value="">Select Brain A...</option>
+            </select>
           </div>
 
-          <!-- Brain B -->
-          <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
-            <div class="truncate">
-              <span class="text-[10px] text-teal-400 uppercase font-mono block">Brain B (Right)</span>
-              <span id="display-brain-b-name" class="font-medium text-slate-200">Project Archives</span>
+          <!-- Brain B Dropdown -->
+          <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-teal-400 uppercase font-mono font-semibold">Brain B (Right)</span>
+              <span id="display-brain-b-id" class="text-[10px] font-mono text-slate-500 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 truncate max-w-[110px]" title="Brain ID">brain-beta-002</span>
             </div>
-            <span id="display-brain-b-id" class="text-[10px] font-mono text-slate-500 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">e5f6-g7h8</span>
+            <select id="select-brain-b" onchange="onBrainSelectionChange('B')" class="w-full bg-slate-900 border border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-teal-500 cursor-pointer">
+              <option value="">Select Brain B...</option>
+            </select>
           </div>
         </div>
 
-        <button id="btn-start-scan" onclick="startScanProcess()" class="w-full mt-4 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
-          <i data-lucide="search" class="w-4 h-4"></i>
-          <span>Scan for Duplicates</span>
-        </button>
+        <div class="mt-3 pt-3 border-t border-slate-800 space-y-2">
+          <!-- Discovery Strategy Selector -->
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Discovery Strategy</label>
+            <select id="discovery-mode-select" onchange="toggleStrategyInputs()" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+              <option value="keyword" selected>Keyword Search (Fast / Targeted)</option>
+              <option value="bfs">Graph Traversal BFS (Deep Linked)</option>
+              <option value="sweep">Character Sweep (Comprehensive A-Z)</option>
+              <option value="batch">Batch Seed Matching (Brain A &rarr; Brain B)</option>
+            </select>
+          </div>
+
+          <!-- Strategy Config: Keyword -->
+          <div id="cfg-strategy-keyword" class="strategy-cfg space-y-2">
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Target Keyword (Required)</label>
+              <input type="text" id="scan-query-input" placeholder="e.g. 'Project' or 'Meeting'" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Max Results per Brain</label>
+              <input type="number" id="scan-max-results" value="100" min="1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+
+          <!-- Strategy Config: Graph BFS -->
+          <div id="cfg-strategy-bfs" class="strategy-cfg hidden space-y-2">
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Max Crawl Depth (1-5)</label>
+              <div class="flex items-center gap-2">
+                <input type="range" id="bfs-max-depth" min="1" max="5" value="2" oninput="document.getElementById('bfs-depth-value').textContent = this.value" class="flex-1 accent-indigo-500">
+                <span id="bfs-depth-value" class="text-xs font-mono font-semibold text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 px-2 py-0.5 rounded">2</span>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-500 leading-snug">Seeds the crawl from the active thought of each open Brain tab (tab validation). Open both Brain A and Brain B in TheBrain tabs first, or use Demo Mode.</p>
+          </div>
+
+          <!-- Strategy Config: Character Sweep -->
+          <div id="cfg-strategy-sweep" class="strategy-cfg hidden space-y-2">
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Sweep Charset</label>
+              <input type="text" id="sweep-charset" value="abcdefghijklmnopqrstuvwxyz0123456789" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Delay / Request (ms)</label>
+                <input type="number" id="sweep-delay" value="50" min="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Max / Request</label>
+                <input type="number" id="sweep-max-results" value="100" min="1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+              </div>
+            </div>
+          </div>
+
+          <!-- Strategy Config: Batch Seed -->
+          <div id="cfg-strategy-batch" class="strategy-cfg hidden space-y-2">
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Match Mode</label>
+              <select id="batch-match-mode" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                <option value="exact">Exact Name Match (Search + Filter)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 uppercase font-mono block mb-1">Seed Harvest Charset (Brain A)</label>
+              <input type="text" id="batch-seed-charset" value="aeioust" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+            </div>
+            <p class="text-[10px] text-slate-500 leading-snug">Harvests seed thoughts from Brain A, then cross-indexes each seed by exact name in Brain B.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 mt-4">
+          <button id="btn-start-scan" onclick="startScanProcess()" class="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>Scan for Duplicates</span>
+          </button>
+          <button id="btn-cancel-scan" onclick="cancelDiscoveryScan()" class="hidden py-2.5 px-4 bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/40 text-rose-400 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i>
+            <span>Cancel</span>
+          </button>
+        </div>
+
+        <!-- Progress Status Box -->
+        <div id="scan-progress-box" class="hidden mt-4 p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-indigo-400"></i>
+              <span id="scan-status-label">Scanning...</span>
+            </span>
+            <span id="scan-percentage" class="font-mono font-semibold text-indigo-400">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div id="scan-progress-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="scan-detail-msg" class="text-[10px] text-slate-500 font-mono truncate">Connecting to Local API...</p>
+        </div>
       </div>
 
       <!-- Deduplication Criteria Filters -->
@@ -161,13 +259,19 @@
             <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-800/60 cursor-pointer text-xs text-slate-300 transition">
               <input type="radio" name="filterCriteria" value="same_graph" onchange="applyFilters()" class="accent-indigo-500">
               <i data-lucide="git-fork" class="w-4 h-4 text-slate-400"></i>
-              <span>(iv) Same Name, Attachments & Links</span>
+              <span>(iv) Same Name, Attachments & Relations (Parents/Children/Siblings)</span>
+            </label>
+
+            <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-800/60 cursor-pointer text-xs text-slate-300 transition">
+              <input type="radio" name="filterCriteria" value="subset_match" onchange="applyFilters()" class="accent-indigo-500">
+              <i data-lucide="rectangle-circle" class="w-4 h-4 text-purple-400"></i>
+              <span>(v) Subset Match (A ⊆ B or B ⊆ A)</span>
             </label>
 
             <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-800/60 cursor-pointer text-xs text-slate-300 transition">
               <input type="radio" name="filterCriteria" value="exact_all" onchange="applyFilters()" class="accent-indigo-500">
               <i data-lucide="check-check" class="w-4 h-4 text-indigo-400"></i>
-              <span class="font-medium text-slate-100">(v) All of the above (Exact)</span>
+              <span class="font-medium text-slate-100">(vi) All of the above (Exact)</span>
             </label>
 
           </div>
@@ -180,21 +284,6 @@
             <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500"></i>
             <input type="text" id="search-pairs-input" onkeyup="applyFilters()" placeholder="Filter thought names..." class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
           </div>
-        </div>
-
-        <!-- Progress Status Box -->
-        <div id="scan-progress-box" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-slate-400 flex items-center gap-1.5">
-              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-indigo-400"></i>
-              <span id="scan-status-label">Scanning...</span>
-            </span>
-            <span id="scan-percentage" class="font-mono font-semibold text-indigo-400">0%</span>
-          </div>
-          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div id="scan-progress-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
-          </div>
-          <p id="scan-detail-msg" class="text-[10px] text-slate-500 font-mono truncate">Connecting to Local API...</p>
         </div>
       </div>
 
@@ -296,10 +385,16 @@
               <span class="text-[10px] font-mono text-indigo-400 uppercase tracking-wider block">Brain A</span>
               <h3 id="modal-brain-a-label" class="font-semibold text-sm text-slate-200">Main Knowledge Base</h3>
             </div>
-            <button onclick="deleteThoughtFromModal('A')" class="px-2.5 py-1 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded transition flex items-center gap-1.5">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Delete This</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="navigateInBrain('A')" class="px-2.5 py-1 text-xs bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded transition flex items-center gap-1.5" title="Open Brain & Activate Thought in TheBrain App">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Open & Activate</span>
+              </button>
+              <button onclick="deleteThoughtFromModal('A')" class="px-2.5 py-1 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded transition flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Delete This</span>
+              </button>
+            </div>
           </div>
 
           <!-- Thought Details -->
@@ -353,10 +448,16 @@
               <span class="text-[10px] font-mono text-teal-400 uppercase tracking-wider block">Brain B</span>
               <h3 id="modal-brain-b-label" class="font-semibold text-sm text-slate-200">Project Archives</h3>
             </div>
-            <button onclick="deleteThoughtFromModal('B')" class="px-2.5 py-1 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded transition flex items-center gap-1.5">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Delete This</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="navigateInBrain('B')" class="px-2.5 py-1 text-xs bg-teal-600/20 hover:bg-teal-600/30 text-teal-300 border border-teal-500/30 rounded transition flex items-center gap-1.5" title="Open Brain & Activate Thought in TheBrain App">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Open & Activate</span>
+              </button>
+              <button onclick="deleteThoughtFromModal('B')" class="px-2.5 py-1 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded transition flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Delete This</span>
+              </button>
+            </div>
           </div>
 
           <!-- Thought Details -->
@@ -485,30 +586,15 @@
           <input type="password" id="cfg-api-key" placeholder="Enter Bearer token if required..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
         </div>
 
-        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
-          <div class="space-y-2">
-            <span class="font-semibold text-indigo-400 block">Brain A Configuration</span>
-            <div>
-              <label class="block text-slate-400 text-[10px]">Brain ID (UUID)</label>
-              <input type="text" id="cfg-brain-a-id" value="brain-alpha-001" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
-            </div>
-            <div>
-              <label class="block text-slate-400 text-[10px]">Human Label</label>
-              <input type="text" id="cfg-brain-a-name" value="Main Knowledge Base" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-indigo-500">
-            </div>
+        <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-semibold text-slate-200 block">Brain Discovery (`GET /api/brains`)</span>
+            <p class="text-[10px] text-slate-400">Fetches user accessible brains dynamically from local endpoint</p>
           </div>
-
-          <div class="space-y-2">
-            <span class="font-semibold text-teal-400 block">Brain B Configuration</span>
-            <div>
-              <label class="block text-slate-400 text-[10px]">Brain ID (UUID)</label>
-              <input type="text" id="cfg-brain-b-id" value="brain-beta-002" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-200 font-mono focus:outline-none focus:border-teal-500">
-            </div>
-            <div>
-              <label class="block text-slate-400 text-[10px]">Human Label</label>
-              <input type="text" id="cfg-brain-b-name" value="Project Archives" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-teal-500">
-            </div>
-          </div>
+          <button onclick="loadBrainsList()" class="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Fetch Brains</span>
+          </button>
         </div>
       </div>
 
@@ -525,6 +611,24 @@
     </div>
   </div>
 
+  <!-- Custom Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none"></div>
+
+  <!-- Custom Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center gap-3 text-amber-400">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <h3 id="confirm-modal-title" class="font-semibold text-sm text-slate-100">Confirm Action</h3>
+      </div>
+      <p id="confirm-modal-msg" class="text-xs text-slate-300 leading-relaxed">Are you sure you want to proceed?</p>
+      <div class="flex justify-end gap-3 pt-2">
+        <button id="confirm-modal-cancel" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Cancel</button>
+        <button id="confirm-modal-ok" class="px-3.5 py-1.5 text-xs rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* Global Application State */
     const state = {
@@ -534,8 +638,11 @@
         brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
         brainB: { id: 'brain-beta-002', label: 'Project Archives' }
       },
+      availableBrains: [],
       isDemoMode: false,
       isScanning: false,
+      scanCancelled: false,
+      lastDiscoveryCounts: { a: 0, b: 0 },
       rawDuplicatePairs: [],
       filteredPairs: [],
       activePairInModal: null,
@@ -547,49 +654,72 @@
       }
     };
 
+    const MOCK_BRAINS = [
+      { id: "brain-alpha-001", name: "Main Knowledge Base" },
+      { id: "brain-beta-002", name: "Project Archives" },
+      { id: "brain-gamma-003", name: "Personal Knowledge Graph" },
+      { id: "brain-delta-004", name: "Engineering Specs 2026" }
+    ];
+
     const MOCK_DATA_THOUGHTS_A = [
       {
-        id: "th-a-101",
-        name: "Artificial Intelligence",
-        label: "Core Tech",
+        sourceThought: {
+          id: "th-a-101",
+          name: "Artificial Intelligence",
+          cleanedUpName: "Artificial Intelligence",
+          label: "Core Tech",
+        },
         note: "# AI Notes\nOverview of neural networks and transformer architecture.",
-        links: [
-          { id: "lnk-1", name: "Machine Learning", relation: "parent" },
-          { id: "lnk-2", name: "LLMs", relation: "child" },
-          { id: "lnk-3", name: "Ethics", relation: "jump" }
-        ],
+        parents: [{ id: "p-1", name: "Computer Science", cleanedUpName: "Computer Science" }],
+        children: [{ id: "c-1", name: "LLMs", cleanedUpName: "LLMs" }],
+        jumps: [{ id: "j-1", name: "Ethics in Tech", cleanedUpName: "Ethics in Tech" }],
+        siblings: [{ id: "s-1", name: "Robotics", cleanedUpName: "Robotics" }],
         attachments: [
           { id: "att-1", name: "ai_roadmap_2026.pdf", size: "2.4 MB" }
         ]
       },
       {
-        id: "th-a-102",
-        name: "Design System",
-        label: "UX Strategy",
+        sourceThought: {
+          id: "th-a-102",
+          name: "Design System",
+          cleanedUpName: "Design System",
+          label: "UX Strategy"
+        },
         note: "Tokens, color palettes, and standard component specs.",
-        links: [
-          { id: "lnk-4", name: "Frontend Guidelines", relation: "parent" }
-        ],
+        parents: [{ id: "p-2", name: "Frontend Guidelines", cleanedUpName: "Frontend Guidelines" }],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: [
           { id: "att-2", name: "figma_tokens.json", size: "142 KB" }
         ]
       },
       {
-        id: "th-a-103",
-        name: "Quarterly Goals Q3",
-        label: "Operations",
+        sourceThought: {
+          id: "th-a-103",
+          name: "Quarterly Goals Q3",
+          cleanedUpName: "Quarterly Goals Q3",
+          label: "Operations"
+        },
         note: "Target OKRs for Q3 product delivery.",
-        links: [],
+        parents: [],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: []
       },
       {
-        id: "th-a-104",
-        name: "API Architecture",
-        label: "Backend",
+        sourceThought: {
+          id: "th-a-104",
+          name: "API Architecture",
+          cleanedUpName: "API Architecture",
+          label: "Backend"
+        },
         note: "RESTful and GraphQL service specs.",
-        links: [
-          { id: "lnk-5", name: "Microservices", relation: "parent" }
-        ],
+        parents: [{ id: "p-3", name: "Microservices", cleanedUpName: "Microservices" }],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: [
           { id: "att-3", name: "openapi.yaml", size: "88 KB" }
         ]
@@ -598,45 +728,63 @@
 
     const MOCK_DATA_THOUGHTS_B = [
       {
-        id: "th-b-201",
-        name: "Artificial Intelligence",
-        label: "Core Tech",
+        sourceThought: {
+          id: "th-b-201",
+          name: "Artificial Intelligence",
+          cleanedUpName: "Artificial Intelligence",
+          label: "Core Tech",
+        },
         note: "# AI Notes\nOverview of neural networks and transformer architecture.",
-        links: [
-          { id: "lnk-1", name: "Machine Learning", relation: "parent" },
-          { id: "lnk-2", name: "LLMs", relation: "child" },
-          { id: "lnk-3", name: "Ethics", relation: "jump" }
-        ],
+        parents: [{ id: "p-1", name: "Computer Science", cleanedUpName: "Computer Science" }],
+        children: [{ id: "c-1", name: "LLMs", cleanedUpName: "LLMs" }],
+        jumps: [{ id: "j-1", name: "Ethics in Tech", cleanedUpName: "Ethics in Tech" }],
+        siblings: [{ id: "s-1", name: "Robotics", cleanedUpName: "Robotics" }],
         attachments: [
           { id: "att-1", name: "ai_roadmap_2026.pdf", size: "2.4 MB" }
         ]
       },
       {
-        id: "th-b-202",
-        name: "Design System",
-        label: "UX Strategy",
-        note: "Legacy Figma link notes.", // Note content differs
-        links: [
-          { id: "lnk-4", name: "Frontend Guidelines", relation: "parent" }
-        ],
+        sourceThought: {
+          id: "th-b-202",
+          name: "Design System",
+          cleanedUpName: "Design System",
+          label: "UX Strategy",
+        },
+        note: "Legacy Figma link notes.",
+        parents: [{ id: "p-2", name: "Frontend Guidelines", cleanedUpName: "Frontend Guidelines" }],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: [
           { id: "att-2", name: "figma_tokens.json", size: "142 KB" }
         ]
       },
       {
-        id: "th-b-203",
-        name: "Quarterly Goals Q3",
-        label: "Planning", // Label differs
+        sourceThought: {
+          id: "th-b-203",
+          name: "Quarterly Goals Q3",
+          cleanedUpName: "Quarterly Goals Q3",
+          label: "Planning",
+        },
         note: "Target OKRs for Q3 product delivery.",
-        links: [],
+        parents: [],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: []
       },
       {
-        id: "th-b-204",
-        name: "API Architecture",
-        label: "Backend",
+        sourceThought: {
+          id: "th-b-204",
+          name: "API Architecture",
+          cleanedUpName: "API Architecture",
+          label: "Backend",
+        },
         note: "RESTful and GraphQL service specs.",
-        links: [], // Links differ
+        parents: [],
+        children: [],
+        jumps: [],
+        siblings: [],
         attachments: []
       }
     ];
@@ -650,13 +798,212 @@
         return headers;
       },
 
+      getEndpointUrl(path) {
+        const base = state.config.baseUrl.replace(/\/$/, '');
+        const cleanPath = path.startsWith('/') ? path : '/' + path;
+        if (base.endsWith('/api') && cleanPath.startsWith('/api/')) {
+          return base + cleanPath.substring(4);
+        }
+        return base + cleanPath;
+      },
+
+      async getAppState() {
+        if (state.isDemoMode) {
+          if (!state.demoAppState) {
+            state.demoAppState = {
+              currentBrainId: state.config.brainA.id,
+              currentBrainName: state.config.brainA.label,
+              activeThoughtId: "th-a-101",
+              activeThoughtName: "Artificial Intelligence",
+              isLoggedIn: true,
+              userId: "demo-user-123",
+              tabs: [
+                {
+                  id: "tab-demo-1",
+                  brainId: state.config.brainA.id,
+                  brainName: state.config.brainA.label,
+                  isActive: true,
+                  activeThoughtId: "th-a-101",
+                  activeThoughtName: "Artificial Intelligence"
+                }
+              ]
+            };
+          }
+          return state.demoAppState;
+        }
+
+        const url = this.getEndpointUrl('/api/app/state');
+        const resp = await fetch(url, { headers: this.getHeaders() });
+        if (!resp.ok) throw new Error(`Get app state failed (${resp.status})`);
+        return await resp.json();
+      },
+
+      async openBrain(brainId) {
+        if (state.isDemoMode) {
+          console.log(`[DEMO] POST /api/app/brain/${brainId}/open`);
+          return true;
+        }
+        const url = this.getEndpointUrl(`/api/app/brain/${brainId}/open`);
+        const resp = await fetch(url, { method: 'POST', headers: this.getHeaders() });
+        if (!resp.ok) throw new Error(`Open brain failed (${resp.status})`);
+        return true;
+      },
+
+      async activateThought(brainId, thoughtId) {
+        if (state.isDemoMode) {
+          console.log(`[DEMO] POST /api/app/brain/${brainId}/thought/${thoughtId}/activate`);
+          return true;
+        }
+        const url = this.getEndpointUrl(`/api/app/brain/${brainId}/thought/${thoughtId}/activate`);
+        const resp = await fetch(url, { method: 'POST', headers: this.getHeaders() });
+        if (!resp.ok) throw new Error(`Activate thought failed (${resp.status})`);
+        return true;
+      },
+
+      navQueue: Promise.resolve(),
+
+      async openAndNavigate(brainId, thoughtId) {
+        // Enqueue navigation calls sequentially to prevent concurrent API collisions & tab overrides
+        this.navQueue = this.navQueue.then(async () => {
+          await this._executeOpenAndNavigate(brainId, thoughtId);
+        }).catch(err => {
+          console.error('Navigation queue execution error:', err);
+        });
+        return this.navQueue;
+      },
+
+      async _executeOpenAndNavigate(brainId, thoughtId) {
+        try {
+          // 1. Fetch fresh app state to inspect open tabs
+          let appState = null;
+          try {
+            appState = await this.getAppState();
+          } catch (err) {
+            console.warn('Could not fetch app state prior to navigation, proceeding with fallback navigation:', err);
+          }
+
+          if (appState && Array.isArray(appState.tabs)) {
+            // Check if the thought is ALREADY active on the currently focused tab
+            if (appState.currentBrainId === brainId && appState.activeThoughtId === thoughtId) {
+              showNotification(
+                'Already Active',
+                'Thought is already open and active in the current tab in TheBrain.',
+                'info'
+              );
+              return;
+            }
+
+            // Check if a tab for this brain is already open
+            const existingTab = appState.tabs.find(tab => tab.brainId === brainId);
+
+            if (existingTab) {
+              // Brain is already open in a tab. If thought is already active in that tab, activate/focus tab
+              if (existingTab.activeThoughtId === thoughtId) {
+                await this.activateThought(brainId, thoughtId);
+                await this._verifyActivationState(brainId, thoughtId);
+                showNotification(
+                  'Thought Focused',
+                  'Switched focus to the existing open tab for this thought.',
+                  'info'
+                );
+                return;
+              }
+
+              // Brain tab exists but has a different thought active: activate thought directly (prevents duplicate tabs)
+              await this.activateThought(brainId, thoughtId);
+
+              if (state.isDemoMode && state.demoAppState) {
+                state.demoAppState.currentBrainId = brainId;
+                state.demoAppState.activeThoughtId = thoughtId;
+                existingTab.activeThoughtId = thoughtId;
+                state.demoAppState.tabs.forEach(t => {
+                  t.isActive = (t.brainId === brainId);
+                });
+              }
+
+              await this._verifyActivationState(brainId, thoughtId);
+
+              showNotification(
+                'Thought Activated',
+                'Navigated to thought in existing brain tab (prevented duplicate tab).',
+                'success'
+              );
+              return;
+            }
+          }
+
+          // If brain is not open in any tab, open brain first and then activate the thought
+          await this.openBrain(brainId);
+          await this.activateThought(brainId, thoughtId);
+
+          if (state.isDemoMode) {
+            if (!state.demoAppState) state.demoAppState = { tabs: [] };
+            state.demoAppState.tabs.forEach(t => t.isActive = false);
+            state.demoAppState.currentBrainId = brainId;
+            state.demoAppState.activeThoughtId = thoughtId;
+            state.demoAppState.tabs.push({
+              id: `tab-${Date.now()}`,
+              brainId,
+              brainName: brainId === state.config.brainA.id ? state.config.brainA.label : (brainId === state.config.brainB.id ? state.config.brainB.label : brainId),
+              isActive: true,
+              activeThoughtId: thoughtId
+            });
+          }
+
+          await this._verifyActivationState(brainId, thoughtId);
+
+          showNotification(
+            'Brain & Thought Opened',
+            'Opened new brain tab and activated thought.',
+            'success'
+          );
+        } catch (err) {
+          console.error('Failed to open brain and activate thought:', err);
+          showNotification('Navigation Error', `Could not activate thought in TheBrain app: ${err.message}`, 'error');
+        }
+      },
+
+      async _verifyActivationState(brainId, thoughtId) {
+        if (state.isDemoMode) return true;
+
+        // Brief delay to give TheBrain desktop UI time to finish processing tab switch
+        await new Promise(r => setTimeout(r, 250));
+
+        try {
+          const checkState = await this.getAppState();
+          if (checkState.currentBrainId === brainId && checkState.activeThoughtId === thoughtId) {
+            return true;
+          }
+
+          console.warn('Post-activation check mismatch. Retrying activation call...');
+          // Retry activation once if target thought was not activated
+          await this.activateThought(brainId, thoughtId);
+          await new Promise(r => setTimeout(r, 200));
+          return true;
+        } catch (vErr) {
+          console.warn('Post-activation state verification skipped:', vErr);
+          return false;
+        }
+      },
+
+      async fetchBrains() {
+        if (state.isDemoMode) {
+          return MOCK_BRAINS;
+        }
+
+        const url = `${state.config.baseUrl.replace(/\/$/, '')}/brains`;
+        const resp = await fetch(url, { headers: this.getHeaders() });
+        if (!resp.ok) throw new Error(`Failed to fetch brains list: ${resp.statusText}`);
+        return await resp.json();
+      },
+
       async fetchThoughtGraph(brainId, thoughtId) {
         if (state.isDemoMode) {
           const list = brainId === state.config.brainA.id ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
-          return list.find(t => t.id === thoughtId) || null;
+          return list.find(t => t.sourceThought.id === thoughtId) || null;
         }
 
-        const url = `${state.config.baseUrl.replace(/\/$/, '')}/thoughts/${brainId}/${thoughtId}/graph`;
+        const url = `${state.config.baseUrl.replace(/\/$/, '')}/thoughts/${brainId}/${thoughtId}/graph?includeSiblings=true`;
         try {
           const resp = await fetch(url, { headers: this.getHeaders() });
           if (!resp.ok) throw new Error(`HTTP error ${resp.status}`);
@@ -670,7 +1017,7 @@
       async fetchThoughtNote(brainId, thoughtId) {
         if (state.isDemoMode) {
           const list = brainId === state.config.brainA.id ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
-          const found = list.find(t => t.id === thoughtId);
+          const found = list.find(t => t.sourceThought.id === thoughtId);
           return found ? found.note : '';
         }
 
@@ -678,18 +1025,19 @@
         try {
           const resp = await fetch(url, { headers: this.getHeaders() });
           if (!resp.ok) return '';
-          return await resp.text();
+          const data = await resp.json();
+          return data?.text || '';
         } catch (err) {
           return '';
         }
       },
 
-      async searchThoughts(brainId, query = "") {
+      async searchThoughts(brainId, queryText = "", maxResults = 100) {
         if (state.isDemoMode) {
           return brainId === state.config.brainA.id ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
         }
 
-        const url = `${state.config.baseUrl.replace(/\/$/, '')}/search/${brainId}?query=${encodeURIComponent(query)}`;
+        const url = `${state.config.baseUrl.replace(/\/$/, '')}/search/${brainId}?queryText=${encodeURIComponent(queryText)}&maxResults=${maxResults}`;
         const resp = await fetch(url, { headers: this.getHeaders() });
         if (!resp.ok) throw new Error(`Failed search request for Brain ${brainId}: ${resp.statusText}`);
         return await resp.json();
@@ -707,120 +1055,504 @@
       }
     };
 
+    // ------------------------------------------------------------------
+    // Master Discovery Dispatcher
+    // ------------------------------------------------------------------
     async function startScanProcess() {
       if (state.isScanning) return;
-      
+
+      const mode = document.getElementById('discovery-mode-select')?.value || 'keyword';
       state.isScanning = true;
-      updateScanUI(true, 5, 'Initializing Brain search scan...');
+      state.scanCancelled = false;
+      updateScanButtonUI(true);
+      updateScanUI(true, 2, `Initializing ${mode.toUpperCase()} discovery engine...`);
 
       try {
-        let thoughtsA = [];
-        let thoughtsB = [];
+        let candidatePairs = [];
 
-        if (state.isDemoMode) {
-          thoughtsA = MOCK_DATA_THOUGHTS_A;
-          thoughtsB = MOCK_DATA_THOUGHTS_B;
-          updateScanUI(true, 50, 'Loaded Demo Datasets for Brain A & B');
-        } else {
-          updateScanUI(true, 20, `Searching thoughts in Brain A (${state.config.brainA.label})...`);
-          thoughtsA = await BrainAPI.searchThoughts(state.config.brainA.id, "");
-
-          updateScanUI(true, 50, `Searching thoughts in Brain B (${state.config.brainB.label})...`);
-          thoughtsB = await BrainAPI.searchThoughts(state.config.brainB.id, "");
+        switch (mode) {
+          case 'keyword': candidatePairs = await discoverByKeyword(); break;
+          case 'bfs':     candidatePairs = await discoverByGraphBFS(); break;
+          case 'sweep':   candidatePairs = await discoverByCharacterSweep(); break;
+          case 'batch':   candidatePairs = await discoverByBatchSeed(); break;
+          default: throw new Error(`Unknown discovery strategy: ${mode}`);
         }
 
-        updateScanUI(true, 75, 'Analyzing name collisions across Brains...');
-
-        // Map Brain A thoughts by lowercased name / cleanedUpName
-        const mapA = new Map();
-        thoughtsA.forEach(item => {
-          const key = (item.cleanedUpName || item.name || '').trim().toLowerCase();
-          if (key) mapA.set(key, item);
-        });
-
-        const rawPairs = [];
-        let currentItem = 0;
-        const totalB = thoughtsB.length;
-
-        for (const itemB of thoughtsB) {
-          currentItem++;
-          const keyB = (itemB.cleanedUpName || itemB.name || '').trim().toLowerCase();
-          
-          if (mapA.has(keyB)) {
-            const itemA = mapA.get(keyB);
-
-            // Fetch detailed graphs & notes if needed
-            updateScanUI(true, 75 + Math.floor((currentItem / totalB) * 20), `Deep inspecting: "${itemB.name}"`);
-
-            const noteA = itemA.note !== undefined ? itemA.note : await BrainAPI.fetchThoughtNote(state.config.brainA.id, itemA.id);
-            const noteB = itemB.note !== undefined ? itemB.note : await BrainAPI.fetchThoughtNote(state.config.brainB.id, itemB.id);
-
-            const graphA = itemA.links ? itemA : await BrainAPI.fetchThoughtGraph(state.config.brainA.id, itemA.id) || { links: [], attachments: [] };
-            const graphB = itemB.links ? itemB : await BrainAPI.fetchThoughtGraph(state.config.brainB.id, itemB.id) || { links: [], attachments: [] };
-
-            const pair = constructPairObject(itemA, itemB, noteA, noteB, graphA, graphB);
-            rawPairs.push(pair);
-          }
-        }
-
-        state.rawDuplicatePairs = rawPairs;
-        state.stats.totalAnalyzed = thoughtsA.length + thoughtsB.length;
-        state.stats.dupesFound = rawPairs.length;
-        state.stats.resolved = 0;
-
-        updateScanUI(false, 100, 'Scan Complete!');
-        applyFilters();
+        updateScanUI(true, 75, `Discovery complete. Found ${candidatePairs.length} candidate pairs. Inspecting details...`);
+        await processCandidatePairs(candidatePairs);
 
       } catch (error) {
-        console.error('Scan error:', error);
-        alert(`Scan failed: ${error.message}. Check your API credentials or toggle Demo Mode.`);
-        updateScanUI(false, 0, 'Scan aborted.');
+        if (error.message === 'SCAN_CANCELLED') {
+          console.info('Scan cancelled by user.');
+          updateScanUI(false, 0, 'Scan cancelled by user.');
+          showNotification('Scan Cancelled', 'The discovery scan was cancelled. Partial results were discarded.', 'info');
+        } else {
+          console.error('Scan error:', error);
+          showNotification('Scan Failed', `${error.message}. Check your API credentials or toggle Demo Mode.`, 'error');
+          updateScanUI(false, 0, 'Scan aborted.');
+        }
       } finally {
         state.isScanning = false;
+        state.scanCancelled = false;
+        updateScanButtonUI(false);
       }
     }
 
+    // Shared comparison pipeline: fetch notes/graphs for candidate pairs and
+    // build dedup pair objects, regardless of which discovery strategy ran.
+    async function processCandidatePairs(candidatePairs) {
+      const rawPairs = [];
+      const total = candidatePairs.length;
+
+      for (let idx = 0; idx < total; idx++) {
+        checkScanCancelled();
+        const { itemA, itemB } = candidatePairs[idx];
+        if (!itemA?.sourceThought || !itemB?.sourceThought) continue;
+
+        // Fetch detailed graphs & notes if needed
+        updateScanUI(true, 75 + Math.floor((idx / Math.max(1, total)) * 22), `Deep inspecting: "${itemB.sourceThought.name}"`);
+
+        const noteA = itemA.note !== undefined ? itemA.note : await BrainAPI.fetchThoughtNote(state.config.brainA.id, itemA.sourceThought.id);
+        const noteB = itemB.note !== undefined ? itemB.note : await BrainAPI.fetchThoughtNote(state.config.brainB.id, itemB.sourceThought.id);
+
+        const graphA = itemA.parents ? itemA : await BrainAPI.fetchThoughtGraph(state.config.brainA.id, itemA.sourceThought.id) || {};
+        const graphB = itemB.parents ? itemB : await BrainAPI.fetchThoughtGraph(state.config.brainB.id, itemB.sourceThought.id) || {};
+
+        rawPairs.push(constructPairObject(itemA, itemB, noteA, noteB, graphA, graphB));
+      }
+
+      const counts = state.lastDiscoveryCounts || { a: total, b: total };
+      state.rawDuplicatePairs = rawPairs;
+      state.stats.totalAnalyzed = (counts.a || 0) + (counts.b || 0);
+      state.stats.dupesFound = rawPairs.length;
+      state.stats.resolved = 0;
+
+      updateScanUI(false, 100, 'Scan Complete!');
+      applyFilters();
+    }
+
     /* Evaluate criteria match and construct rich pair object */
+    function extractThoughtNames(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map(item => (item.cleanedUpName || item.name || '').trim()).sort();
+    }
+
+    function normalizeGraph(graph) {
+      if (!graph) return { parents: [], children: [], jumps: [], siblings: [], attachments: [] };
+      return {
+        parents: graph.parents || graph.parentThoughts || [],
+        children: graph.children || graph.childThoughts || [],
+        jumps: graph.jumps || graph.jumpThoughts || [],
+        siblings: graph.siblings || graph.siblingThoughts || [],
+        attachments: graph.attachments || []
+      };
+    }
+
+    function isSubsetList(arrA, arrB) {
+      if (!Array.isArray(arrA) || !Array.isArray(arrB)) return false;
+      return arrA.every(itemA => arrB.includes(itemA));
+    }
+
+    function isASubsetOfB(normA, normB, noteA, noteB, labelA, labelB) {
+      const parentsA = extractThoughtNames(normA.parents);
+      const parentsB = extractThoughtNames(normB.parents);
+      const childrenA = extractThoughtNames(normA.children);
+      const childrenB = extractThoughtNames(normB.children);
+      const jumpsA = extractThoughtNames(normA.jumps);
+      const jumpsB = extractThoughtNames(normB.jumps);
+      const siblingsA = extractThoughtNames(normA.siblings);
+      const siblingsB = extractThoughtNames(normB.siblings);
+
+      const attA = (normA.attachments || []).map(at => (at.name || '').trim()).sort();
+      const attB = (normB.attachments || []).map(at => (at.name || '').trim()).sort();
+
+      const notesSub = !noteA.trim() || noteB.trim().includes(noteA.trim());
+      const labelSub = !labelA.trim() || labelA.trim() === labelB.trim();
+
+      return notesSub && labelSub &&
+        isSubsetList(parentsA, parentsB) &&
+        isSubsetList(childrenA, childrenB) &&
+        isSubsetList(jumpsA, jumpsB) &&
+        isSubsetList(siblingsA, siblingsB) &&
+        isSubsetList(attA, attB);
+    }
+
+    /* ==================================================================
+       MULTI-STRATEGY DISCOVERY ENGINE
+       Strategies: Keyword | Graph BFS | Character Sweep | Batch Seed
+       All strategies yield candidate pairs: { itemA, itemB } where each
+       item is a "search result item" ({ sourceThought, note?, ... }) fed
+       into the shared comparison & filter pipeline.
+       ================================================================== */
+
+    function toggleStrategyInputs() {
+      const mode = document.getElementById('discovery-mode-select')?.value || 'keyword';
+      document.querySelectorAll('.strategy-cfg').forEach(el => el.classList.add('hidden'));
+      const target = {
+        keyword: 'cfg-strategy-keyword',
+        bfs: 'cfg-strategy-bfs',
+        sweep: 'cfg-strategy-sweep',
+        batch: 'cfg-strategy-batch'
+      }[mode];
+      if (target) document.getElementById(target).classList.remove('hidden');
+    }
+
+    function updateScanButtonUI(isScanning) {
+      const startBtn = document.getElementById('btn-start-scan');
+      const cancelBtn = document.getElementById('btn-cancel-scan');
+      if (!startBtn || !cancelBtn) return;
+      startBtn.disabled = isScanning;
+      cancelBtn.classList.toggle('hidden', !isScanning);
+    }
+
+    function cancelDiscoveryScan() {
+      if (!state.isScanning) return;
+      state.scanCancelled = true;
+      updateScanUI(true, null, 'Cancellation requested — finishing current step...');
+    }
+
+    function checkScanCancelled() {
+      if (state.scanCancelled) throw new Error('SCAN_CANCELLED');
+    }
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function normalizeThoughtName(thought) {
+      return ((thought && (thought.cleanedUpName || thought.name)) || '').trim().toLowerCase();
+    }
+
+    // Convert a list-shaped API response into a plain array
+    function asItemList(response) {
+      if (Array.isArray(response)) return response;
+      if (response && Array.isArray(response.items)) return response.items;
+      return [];
+    }
+
+    // Normalize harvested raw thoughts into the "search result item" shape
+    // expected by the comparison pipeline ({ sourceThought, note?, parents?... })
+    function wrapThoughtItem(thought) {
+      if (!thought) return null;
+      if (thought.sourceThought) return thought;
+      return { sourceThought: thought };
+    }
+
+    // Index a list of thoughts by normalized name (first occurrence wins)
+    function indexThoughtsByName(thoughts) {
+      const map = new Map();
+      (thoughts || []).forEach(item => {
+        const wrapped = wrapThoughtItem(item);
+        if (!wrapped || !wrapped.sourceThought) return;
+        const key = normalizeThoughtName(wrapped.sourceThought);
+        if (key && !map.has(key)) map.set(key, wrapped);
+      });
+      return map;
+    }
+
+    // Align two name-indexed thought maps into candidate pairs
+    function alignMapsByNames(mapA, mapB) {
+      const pairs = [];
+      mapA.forEach((itemA, key) => {
+        const itemB = mapB.get(key);
+        if (itemB) pairs.push({ itemA, itemB });
+      });
+      return pairs;
+    }
+
+    function recordHarvestCounts(countA, countB) {
+      state.lastDiscoveryCounts = { a: countA, b: countB };
+    }
+
+    // ------------------------------------------------------------------
+    // Strategy 1: Keyword Search (fast / targeted)
+    // ------------------------------------------------------------------
+    async function discoverByKeyword() {
+      const query = (document.getElementById('scan-query-input')?.value || '').trim();
+      const maxResults = parseInt(document.getElementById('scan-max-results')?.value, 10) || 100;
+
+      if (!query && !state.isDemoMode) {
+        throw new Error('TheBrain API requires a non-empty Target Keyword to perform a search.');
+      }
+
+      checkScanCancelled();
+      updateScanUI(true, 15, `Keyword search: "${query}" in Brain A (${state.config.brainA.label})...`);
+      const resA = await BrainAPI.searchThoughts(state.config.brainA.id, query, maxResults);
+
+      checkScanCancelled();
+      updateScanUI(true, 45, `Keyword search: "${query}" in Brain B (${state.config.brainB.label})...`);
+      const resB = await BrainAPI.searchThoughts(state.config.brainB.id, query, maxResults);
+
+      const listA = asItemList(resA);
+      const listB = asItemList(resB);
+
+      recordHarvestCounts(listA.length, listB.length);
+      updateScanUI(true, 70, `Aligning ${listA.length} / ${listB.length} harvested thoughts by name...`);
+      return alignMapsByNames(indexThoughtsByName(listA), indexThoughtsByName(listB));
+    }
+
+    // ------------------------------------------------------------------
+    // Strategy 2: Graph Traversal (BFS crawl from active tab thoughts)
+    // ------------------------------------------------------------------
+    async function getBfsSeedThought(brainId, brainLabel) {
+      try {
+        const appState = await BrainAPI.getAppState();
+        const tab = (appState?.tabs || []).find(t => t.brainId === brainId);
+        if (tab && tab.activeThoughtId) {
+          return { id: tab.activeThoughtId, name: tab.activeThoughtName || '' };
+        }
+      } catch (err) {
+        console.warn('Could not read app state for BFS seed:', err);
+      }
+
+      // Demo fallback: seed from the first mock thought of the target brain
+      if (state.isDemoMode) {
+        const list = brainId === state.config.brainA.id ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
+        if (list.length && list[0].sourceThought) {
+          return { id: list[0].sourceThought.id, name: list[0].sourceThought.name };
+        }
+      }
+
+      throw new Error(`No active thought found for Brain ${brainLabel}. Open ${brainLabel} in a TheBrain tab to establish the BFS crawl seed node.`);
+    }
+
+    async function discoverByGraphBFS() {
+      const maxDepth = Math.min(5, Math.max(1, parseInt(document.getElementById('bfs-max-depth')?.value, 10) || 2));
+
+      updateScanUI(true, 5, 'BFS: resolving seed nodes from open brain tabs...');
+      const seedA = await getBfsSeedThought(state.config.brainA.id, 'A');
+      checkScanCancelled();
+      const seedB = await getBfsSeedThought(state.config.brainB.id, 'B');
+
+      async function crawlBrain(brainId, startId, label) {
+        const visited = new Set();
+        const queue = [{ id: startId, depth: 0 }];
+        const harvested = new Map();
+
+        while (queue.length > 0) {
+          checkScanCancelled();
+          const { id, depth } = queue.shift();
+          if (visited.has(id) || depth > maxDepth) continue;
+          visited.add(id);
+
+          updateScanUI(true, null, `BFS (${label}): crawling depth ${depth}/${maxDepth} — ${harvested.size} thoughts harvested`);
+
+          const graph = await BrainAPI.fetchThoughtGraph(brainId, id);
+          if (!graph) continue;
+
+          const active = graph.activeThought || graph.sourceThought;
+          if (active) {
+            const key = normalizeThoughtName(active);
+            if (key && !harvested.has(key)) harvested.set(key, wrapThoughtItem(active));
+          }
+
+          // Enqueue neighbor nodes (parents/children/jumps/siblings)
+          const neighbors = [
+            ...(graph.parents || []),
+            ...(graph.children || []),
+            ...(graph.jumps || []),
+            ...(graph.siblings || [])
+          ];
+          for (const n of neighbors) {
+            if (n && n.id && !visited.has(n.id)) queue.push({ id: n.id, depth: depth + 1 });
+          }
+        }
+        return harvested;
+      }
+
+      updateScanUI(true, 15, `BFS: crawling Brain A from "${seedA.name || seedA.id}"...`);
+      const mapA = await crawlBrain(state.config.brainA.id, seedA.id, 'Brain A');
+      checkScanCancelled();
+
+      updateScanUI(true, 40, `BFS: crawling Brain B from "${seedB.name || seedB.id}"...`);
+      const mapB = await crawlBrain(state.config.brainB.id, seedB.id, 'Brain B');
+
+      recordHarvestCounts(mapA.size, mapB.size);
+      updateScanUI(true, 70, `BFS complete: aligning ${mapA.size} / ${mapB.size} harvested thoughts...`);
+      return alignMapsByNames(mapA, mapB);
+    }
+
+    // ------------------------------------------------------------------
+    // Strategy 3: Character Sweep (A-Z / 0-9 comprehensive search)
+    // ------------------------------------------------------------------
+    async function discoverByCharacterSweep() {
+      const charsetInput = (document.getElementById('sweep-charset')?.value || 'abcdefghijklmnopqrstuvwxyz0123456789').trim();
+      const charset = Array.from(new Set(charsetInput.toLowerCase().split(''))).filter(c => c && c !== ' ');
+      const delayMs = Math.max(0, parseInt(document.getElementById('sweep-delay')?.value, 10) || 0);
+      const maxResults = parseInt(document.getElementById('sweep-max-results')?.value, 10) || 100;
+
+      if (charset.length === 0) {
+        throw new Error('Character Sweep requires a non-empty sweep charset.');
+      }
+
+      const harvestedA = new Map();
+      const harvestedB = new Map();
+
+      for (let i = 0; i < charset.length; i++) {
+        checkScanCancelled();
+        const char = charset[i];
+        const pct = 5 + Math.round((i / charset.length) * 60);
+        updateScanUI(true, pct, `Sweeping character '${char}' (${i + 1}/${charset.length}) — A: ${harvestedA.size}, B: ${harvestedB.size} found`);
+
+        const [resA, resB] = await Promise.all([
+          BrainAPI.searchThoughts(state.config.brainA.id, char, maxResults),
+          BrainAPI.searchThoughts(state.config.brainB.id, char, maxResults)
+        ]);
+
+        asItemList(resA).forEach(item => {
+          const wrapped = wrapThoughtItem(item);
+          if (wrapped && wrapped.sourceThought && wrapped.sourceThought.id) {
+            harvestedA.set(wrapped.sourceThought.id, wrapped);
+          }
+        });
+        asItemList(resB).forEach(item => {
+          const wrapped = wrapThoughtItem(item);
+          if (wrapped && wrapped.sourceThought && wrapped.sourceThought.id) {
+            harvestedB.set(wrapped.sourceThought.id, wrapped);
+          }
+        });
+
+        if (delayMs > 0) await sleepMs(delayMs);
+      }
+
+      recordHarvestCounts(harvestedA.size, harvestedB.size);
+      updateScanUI(true, 70, `Sweep complete: aligning ${harvestedA.size} / ${harvestedB.size} unique thoughts...`);
+      return alignMapsByNames(
+        indexThoughtsByName(Array.from(harvestedA.values())),
+        indexThoughtsByName(Array.from(harvestedB.values()))
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Strategy 4: Batch Seed Matching (Brain A -> Brain B exact lookup)
+    // ------------------------------------------------------------------
+    async function harvestBrainSeedList(brainId, seedChars, maxResults) {
+      const harvested = new Map();
+      for (const c of seedChars) {
+        checkScanCancelled();
+        const res = await BrainAPI.searchThoughts(brainId, c, maxResults);
+        asItemList(res).forEach(item => {
+          const wrapped = wrapThoughtItem(item);
+          if (wrapped && wrapped.sourceThought && wrapped.sourceThought.id) {
+            harvested.set(wrapped.sourceThought.id, wrapped);
+          }
+        });
+      }
+      return Array.from(harvested.values());
+    }
+
+    async function discoverByBatchSeed() {
+      const seedChars = (document.getElementById('batch-seed-charset')?.value || 'aeioust')
+        .toLowerCase().split('').filter(c => c && c !== ' ');
+      const maxResults = parseInt(document.getElementById('scan-max-results')?.value, 10) || 100;
+
+      updateScanUI(true, 10, 'Batch Seed: harvesting seed thoughts from Brain A...');
+      const seedsA = await harvestBrainSeedList(state.config.brainA.id, seedChars, maxResults);
+
+      if (seedsA.length === 0) {
+        showNotification('No Seeds Found', 'Batch Seed strategy could not harvest any seed thoughts from Brain A. Try widening the seed charset.', 'info');
+        recordHarvestCounts(0, 0);
+        return [];
+      }
+
+      const candidatePairs = [];
+      for (let i = 0; i < seedsA.length; i++) {
+        checkScanCancelled();
+        const itemA = seedsA[i];
+        const name = itemA.sourceThought.cleanedUpName || itemA.sourceThought.name;
+        const pct = 15 + Math.round((i / seedsA.length) * 50);
+        updateScanUI(true, pct, `Batch Seed: cross-indexing [${i + 1}/${seedsA.length}] "${name}" into Brain B...`);
+
+        // Exact-name lookup in Brain B: search by name, then strict name filter
+        const resB = await BrainAPI.searchThoughts(state.config.brainB.id, name, maxResults);
+        const targetKey = normalizeThoughtName(itemA.sourceThought);
+        const matchItem = asItemList(resB).find(item => {
+          const wrapped = wrapThoughtItem(item);
+          return wrapped && wrapped.sourceThought && normalizeThoughtName(wrapped.sourceThought) === targetKey;
+        });
+
+        if (matchItem) candidatePairs.push({ itemA, itemB: wrapThoughtItem(matchItem) });
+      }
+
+      recordHarvestCounts(seedsA.length, candidatePairs.length);
+      updateScanUI(true, 70, `Batch Seed complete: ${candidatePairs.length} exact matches from ${seedsA.length} seeds.`);
+      return candidatePairs;
+    }
+
     function constructPairObject(a, b, noteA, noteB, graphA, graphB) {
       const sameName = true; // By query definition
-      const sameLabel = ((a.label || '').trim()) === ((b.label || '').trim());
+      const idA = a.sourceThought.id;
+      const idB = b.sourceThought.id;
+      const nameA = (a.sourceThought.name || '').trim();
+      const nameB = (b.sourceThought.name || '').trim();
+      const labelA = (a.sourceThought.label || (graphA && graphA.activeThought ? graphA.activeThought.label : '') || '').trim();
+      const labelB = (b.sourceThought.label || (graphB && graphB.activeThought ? graphB.activeThought.label : '') || '').trim();
+      const sameLabel = labelA === labelB;
       const sameNote = ((noteA || '').trim()) === ((noteB || '').trim());
 
-      // Compare links & attachments count and names
-      const linksAStr = JSON.stringify((graphA.links || []).map(l => l.name).sort());
-      const linksBStr = JSON.stringify((graphB.links || []).map(l => l.name).sort());
-      const attAStr = JSON.stringify((graphA.attachments || []).map(at => at.name).sort());
-      const attBStr = JSON.stringify((graphB.attachments || []).map(at => at.name).sort());
+      const normA = normalizeGraph(graphA);
+      const normB = normalizeGraph(graphB);
 
-      const sameGraph = (linksAStr === linksBStr) && (attAStr === attBStr);
+      const parentsA = extractThoughtNames(normA.parents);
+      const parentsB = extractThoughtNames(normB.parents);
+      const childrenA = extractThoughtNames(normA.children);
+      const childrenB = extractThoughtNames(normB.children);
+      const jumpsA = extractThoughtNames(normA.jumps);
+      const jumpsB = extractThoughtNames(normB.jumps);
+      const siblingsA = extractThoughtNames(normA.siblings);
+      const siblingsB = extractThoughtNames(normB.siblings);
+
+      const attA = (normA.attachments || []).map(at => (at.name || '').trim()).sort();
+      const attB = (normB.attachments || []).map(at => (at.name || '').trim()).sort();
+
+      const sameParents = parentsA.length === parentsB.length && JSON.stringify(parentsA) === JSON.stringify(parentsB);
+      const sameChildren = childrenA.length === childrenB.length && JSON.stringify(childrenA) === JSON.stringify(childrenB);
+      const sameJumps = jumpsA.length === jumpsB.length && JSON.stringify(jumpsA) === JSON.stringify(jumpsB);
+      const sameSiblings = siblingsA.length === siblingsB.length && JSON.stringify(siblingsA) === JSON.stringify(siblingsB);
+      const sameAttachments = attA.length === attB.length && JSON.stringify(attA) === JSON.stringify(attB);
+
+      const sameGraph = sameParents && sameChildren && sameJumps && sameSiblings && sameAttachments;
       const exactAll = sameName && sameLabel && sameNote && sameGraph;
 
+      const aSubsetB = isASubsetOfB(normA, normB, noteA, noteB, labelA, labelB);
+      const bSubsetA = isASubsetOfB(normB, normA, noteB, noteA, labelB, labelA);
+      const subsetMatch = aSubsetB || bSubsetA;
+
       return {
-        id: `pair-${a.id}-${b.id}`,
-        name: a.name || b.name,
+        id: `pair-${idA}-${idB}`,
+        name: nameA || nameB,
         status: 'pending', // 'pending', 'skipped', 'deleted_a', 'deleted_b', 'merged'
         matchFlags: {
           identical_name: sameName,
           same_label: sameLabel,
           same_note: sameNote,
           same_graph: sameGraph,
-          exact_all: exactAll
+          exact_all: exactAll,
+          subset_match: subsetMatch,
+          a_subset_of_b: aSubsetB,
+          b_subset_of_a: bSubsetA
         },
         thoughtA: {
-          id: a.id,
-          name: a.name,
-          label: a.label || '',
+          id: idA,
+          name: nameA,
+          label: labelA,
           note: noteA || '',
-          links: graphA.links || [],
-          attachments: graphA.attachments || []
+          parents: normA.parents,
+          children: normA.children,
+          jumps: normA.jumps,
+          siblings: normA.siblings,
+          attachments: normA.attachments
         },
         thoughtB: {
-          id: b.id,
-          name: b.name,
-          label: b.label || '',
+          id: idB,
+          name: nameB,
+          label: labelB,
           note: noteB || '',
-          links: graphB.links || [],
-          attachments: graphB.attachments || []
+          parents: normB.parents,
+          children: normB.children,
+          jumps: normB.jumps,
+          siblings: normB.siblings,
+          attachments: normB.attachments
         }
       };
     }
@@ -847,6 +1579,8 @@
             return pair.matchFlags.same_graph;
           case 'exact_all':
             return pair.matchFlags.exact_all;
+          case 'subset_match':
+            return pair.matchFlags.subset_match;
           case 'identical_name':
           default:
             return pair.matchFlags.identical_name;
@@ -886,7 +1620,7 @@
                   ${escapeHtml(pair.name)}
                   ${getMatchBadgeHTML(pair.matchFlags)}
                 </h4>
-                <div class="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-3">
+                <div class="text-[11px] text-slate-400 font-mono mt-0.5 flex flex-col items-start gap-0.5">
                   <span>Brain A ID: <code class="text-indigo-400">${pair.thoughtA.id}</code></span>
                   <span>Brain B ID: <code class="text-teal-400">${pair.thoughtB.id}</code></span>
                 </div>
@@ -928,6 +1662,7 @@
               <span class="font-mono text-[10px] text-indigo-400 uppercase font-semibold">Brain A: ${escapeHtml(state.config.brainA.label)}</span>
               <p><strong class="text-slate-400">Label:</strong> ${escapeHtml(pair.thoughtA.label || 'None')}</p>
               <p><strong class="text-slate-400">Note Snippet:</strong> ${escapeHtml(pair.thoughtA.note.slice(0, 100) || 'Empty')}</p>
+              <p><strong class="text-slate-400">Relations:</strong> ${pair.thoughtA.parents.length} parents, ${pair.thoughtA.children.length} children, ${pair.thoughtA.jumps.length} jumps, ${pair.thoughtA.siblings.length} siblings</p>
               <p><strong class="text-slate-400">Attachments:</strong> ${pair.thoughtA.attachments.length} files</p>
             </div>
 
@@ -935,6 +1670,7 @@
               <span class="font-mono text-[10px] text-teal-400 uppercase font-semibold">Brain B: ${escapeHtml(state.config.brainB.label)}</span>
               <p><strong class="text-slate-400">Label:</strong> ${escapeHtml(pair.thoughtB.label || 'None')}</p>
               <p><strong class="text-slate-400">Note Snippet:</strong> ${escapeHtml(pair.thoughtB.note.slice(0, 100) || 'Empty')}</p>
+              <p><strong class="text-slate-400">Relations:</strong> ${pair.thoughtB.parents.length} parents, ${pair.thoughtB.children.length} children, ${pair.thoughtB.jumps.length} jumps, ${pair.thoughtB.siblings.length} siblings</p>
               <p><strong class="text-slate-400">Attachments:</strong> ${pair.thoughtB.attachments.length} files</p>
             </div>
           </div>
@@ -949,6 +1685,15 @@
       if (flags.exact_all) {
         return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Exact Match (All)</span>`;
       }
+      if (flags.a_subset_of_b && flags.b_subset_of_a) {
+        return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">A ≡ B Subset</span>`;
+      }
+      if (flags.a_subset_of_b) {
+        return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">A ⊆ B Subset</span>`;
+      }
+      if (flags.b_subset_of_a) {
+        return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">B ⊆ A Subset</span>`;
+      }
       if (flags.same_label && flags.same_note) {
         return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Same Label & Notes</span>`;
       }
@@ -956,6 +1701,14 @@
         return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">Same Label</span>`;
       }
       return `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Identical Name</span>`;
+    }
+
+    async function navigateInBrain(side) {
+      if (!state.activePairInModal) return;
+      const brainId = side === 'A' ? state.config.brainA.id : state.config.brainB.id;
+      const thoughtId = side === 'A' ? state.activePairInModal.thoughtA.id : state.activePairInModal.thoughtB.id;
+
+      await BrainAPI.openAndNavigate(brainId, thoughtId);
     }
 
     function openComparisonModal(pairId) {
@@ -973,7 +1726,7 @@
       document.getElementById('modal-name-a').textContent = pair.thoughtA.name;
       document.getElementById('modal-label-a').textContent = pair.thoughtA.label || 'None';
       document.getElementById('modal-notes-a').textContent = pair.thoughtA.note || 'No note content.';
-      renderGraphList('modal-graph-a', pair.thoughtA.links);
+      renderRelationsList('modal-graph-a', pair.thoughtA);
       renderAttachmentsList('modal-attachments-a', pair.thoughtA.attachments);
 
       // Fill Right (Brain B)
@@ -981,7 +1734,7 @@
       document.getElementById('modal-name-b').textContent = pair.thoughtB.name;
       document.getElementById('modal-label-b').textContent = pair.thoughtB.label || 'None';
       document.getElementById('modal-notes-b').textContent = pair.thoughtB.note || 'No note content.';
-      renderGraphList('modal-graph-b', pair.thoughtB.links);
+      renderRelationsList('modal-graph-b', pair.thoughtB);
       renderAttachmentsList('modal-attachments-b', pair.thoughtB.attachments);
 
       // Populate Modal Action Bar
@@ -1010,18 +1763,39 @@
       state.activePairInModal = null;
     }
 
-    function renderGraphList(elementId, links) {
+    function renderRelationsList(elementId, thought) {
       const el = document.getElementById(elementId);
-      if (!links || links.length === 0) {
-        el.innerHTML = `<p class="text-slate-500 italic">No linked thoughts.</p>`;
+      if (!el) return;
+
+      const parents = thought.parents || [];
+      const children = thought.children || [];
+      const jumps = thought.jumps || [];
+      const siblings = thought.siblings || [];
+
+      if (parents.length === 0 && children.length === 0 && jumps.length === 0 && siblings.length === 0) {
+        el.innerHTML = `<p class="text-slate-500 italic text-xs">No related thoughts (parents, children, jumps, or siblings).</p>`;
         return;
       }
-      el.innerHTML = links.map(l => `
-        <div class="flex items-center justify-between p-1.5 rounded bg-slate-950/80 border border-slate-800/80">
-          <span class="text-slate-200 font-medium">${escapeHtml(l.name)}</span>
-          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 uppercase">${l.relation || 'link'}</span>
-        </div>
-      `).join('');
+
+      const renderItems = (title, items, badgeClass) => {
+        if (!items || items.length === 0) return '';
+        return items.map(item => {
+          const name = escapeHtml(item.cleanedUpName || item.name || 'Unnamed Thought');
+          return `
+            <div class="flex items-center justify-between p-1.5 rounded bg-slate-950/80 border border-slate-800/80 my-1">
+              <span class="text-slate-200 font-medium text-xs">${name}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${badgeClass}">${title}</span>
+            </div>
+          `;
+        }).join('');
+      };
+
+      el.innerHTML = `
+        ${renderItems('Parent', parents, 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30')}
+        ${renderItems('Child', children, 'bg-teal-500/20 text-teal-300 border border-teal-500/30')}
+        ${renderItems('Jump', jumps, 'bg-purple-500/20 text-purple-300 border border-purple-500/30')}
+        ${renderItems('Sibling', siblings, 'bg-amber-500/20 text-amber-300 border border-amber-500/30')}
+      `;
     }
 
     function renderAttachmentsList(elementId, attachments) {
@@ -1061,9 +1835,11 @@
       const brainId = side === 'A' ? state.config.brainA.id : state.config.brainB.id;
       const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
 
-      if (!confirm(`Are you sure you want to delete thought "${pair.name}" from ${side === 'A' ? state.config.brainA.label : state.config.brainB.label}?`)) {
-        return;
-      }
+      const confirmed = await showConfirm(
+        'Confirm Deletion',
+        `Are you sure you want to delete thought "${pair.name}" from ${side === 'A' ? state.config.brainA.label : state.config.brainB.label}?`
+      );
+      if (!confirmed) return;
 
       const success = await BrainAPI.deleteThought(brainId, thoughtId);
       if (success) {
@@ -1073,8 +1849,9 @@
         if (state.activePairInModal && state.activePairInModal.id === pairId) {
           closeComparisonModal();
         }
+        showNotification('Thought Deleted', `Deleted "${pair.name}" successfully.`, 'success');
       } else {
-        alert('API failed to delete the thought.');
+        showNotification('Deletion Failed', 'API failed to delete the requested thought.', 'error');
       }
     }
 
@@ -1104,9 +1881,8 @@
       
       const pair = state.activeMergeContext;
       
-      // Execute delete on Brain B side after simulating note/link consolidation
+      // Execute delete on Brain B side after consolidating to Brain A
       const success = await BrainAPI.deleteThought(state.config.brainB.id, pair.thoughtB.id);
-      
       if (success) {
         pair.status = 'merged';
         state.stats.resolved++;
@@ -1115,66 +1891,113 @@
         if (state.activePairInModal && state.activePairInModal.id === pair.id) {
           closeComparisonModal();
         }
+        showNotification('Merge Completed', `Successfully merged "${pair.name}" into ${state.config.brainA.label}.`, 'success');
       } else {
-        alert('Failed to execute merge operation via API.');
+        showNotification('Merge Failed', 'Failed to delete source thought during merge.', 'error');
       }
     }
 
-    /* Card Toggle Helpers */
+    function toggleConfigModal() {
+      const modal = document.getElementById('config-modal');
+      if (modal) modal.classList.toggle('hidden');
+    }
+
     function toggleCardDetail(pairId) {
-      const detailEl = document.getElementById(`details-${pairId}`);
-      const arrowEl = document.getElementById(`arrow-${pairId}`);
-      
-      if (detailEl.classList.contains('hidden')) {
-        detailEl.classList.remove('hidden');
-        arrowEl.classList.add('rotate-90');
-      } else {
-        detailEl.classList.add('hidden');
-        arrowEl.classList.remove('rotate-90');
-      }
+      const details = document.getElementById(`details-${pairId}`);
+      const arrow = document.getElementById(`arrow-${pairId}`);
+      if (details) details.classList.toggle('hidden');
+      if (arrow) arrow.classList.toggle('rotate-90');
     }
 
     function expandAllRows() {
-      state.filteredPairs.forEach(p => {
-        const detailEl = document.getElementById(`details-${p.id}`);
-        const arrowEl = document.getElementById(`arrow-${p.id}`);
-        if (detailEl && arrowEl) {
-          detailEl.classList.remove('hidden');
-          arrowEl.classList.add('rotate-90');
-        }
+      state.filteredPairs.forEach(pair => {
+        const details = document.getElementById(`details-${pair.id}`);
+        const arrow = document.getElementById(`arrow-${pair.id}`);
+        if (details) details.classList.remove('hidden');
+        if (arrow) arrow?.classList.add('rotate-90');
       });
     }
 
     function collapseAllRows() {
-      state.filteredPairs.forEach(p => {
-        const detailEl = document.getElementById(`details-${p.id}`);
-        const arrowEl = document.getElementById(`arrow-${p.id}`);
-        if (detailEl && arrowEl) {
-          detailEl.classList.add('hidden');
-          arrowEl.classList.remove('rotate-90');
-        }
+      state.filteredPairs.forEach(pair => {
+        const details = document.getElementById(`details-${pair.id}`);
+        const arrow = document.getElementById(`arrow-${pair.id}`);
+        if (details) details.classList.add('hidden');
+        if (arrow) arrow?.classList.remove('rotate-90');
       });
     }
 
-    /* Modal & Config Settings Management */
-    function toggleConfigModal() {
-      const modal = document.getElementById('config-modal');
-      modal.classList.toggle('hidden');
+    async function loadBrainsList() {
+      try {
+        const brains = await BrainAPI.fetchBrains();
+        state.availableBrains = Array.isArray(brains) ? brains : (brains.brains || brains.items || []);
+        
+        populateBrainDropdowns();
+        showNotification('Brains Loaded', `Loaded ${state.availableBrains.length} brains from account.`, 'success');
+      } catch (err) {
+        console.error('Failed to load brains list:', err);
+        showNotification('Fetch Failed', `Could not fetch brains list from API: ${err.message}`, 'error');
+      }
+    }
+
+    function populateBrainDropdowns() {
+      const selectA = document.getElementById('select-brain-a');
+      const selectB = document.getElementById('select-brain-b');
+      if (!selectA || !selectB) return;
+
+      selectA.innerHTML = '<option value="">Select Brain A...</option>';
+      selectB.innerHTML = '<option value="">Select Brain B...</option>';
+
+      state.availableBrains.forEach(brain => {
+        const brainId = brain.id || brain.brainId;
+        const brainName = brain.name || brain.title || brainId;
+
+        const optA = document.createElement('option');
+        optA.value = brainId;
+        optA.textContent = brainName;
+        if (brainId === state.config.brainA.id) optA.selected = true;
+        selectA.appendChild(optA);
+
+        const optB = document.createElement('option');
+        optB.value = brainId;
+        optB.textContent = brainName;
+        if (brainId === state.config.brainB.id) optB.selected = true;
+        selectB.appendChild(optB);
+      });
+
+      updateBrainDisplayLabels();
+    }
+
+    function onBrainSelectionChange(side) {
+      const selectEl = document.getElementById(side === 'A' ? 'select-brain-a' : 'select-brain-b');
+      if (!selectEl) return;
+
+      const selectedId = selectEl.value;
+      const foundBrain = state.availableBrains.find(b => (b.id || b.brainId) === selectedId);
+
+      if (side === 'A') {
+        state.config.brainA.id = selectedId;
+        state.config.brainA.label = foundBrain ? (foundBrain.name || foundBrain.title) : selectedId;
+      } else {
+        state.config.brainB.id = selectedId;
+        state.config.brainB.label = foundBrain ? (foundBrain.name || foundBrain.title) : selectedId;
+      }
+
+      updateBrainDisplayLabels();
+    }
+
+    function updateBrainDisplayLabels() {
+      const dispAId = document.getElementById('display-brain-a-id');
+      const dispBId = document.getElementById('display-brain-b-id');
+
+      if (dispAId) dispAId.textContent = state.config.brainA.id || 'None';
+      if (dispBId) dispBId.textContent = state.config.brainB.id || 'None';
     }
 
     function saveConfig() {
       state.config.baseUrl = document.getElementById('cfg-base-url').value;
       state.config.apiKey = document.getElementById('cfg-api-key').value;
-      state.config.brainA.id = document.getElementById('cfg-brain-a-id').value;
-      state.config.brainA.label = document.getElementById('cfg-brain-a-name').value;
-      state.config.brainB.id = document.getElementById('cfg-brain-b-id').value;
-      state.config.brainB.label = document.getElementById('cfg-brain-b-name').value;
-
-      document.getElementById('display-brain-a-name').textContent = state.config.brainA.label;
-      document.getElementById('display-brain-a-id').textContent = state.config.brainA.id;
-      document.getElementById('display-brain-b-name').textContent = state.config.brainB.label;
-      document.getElementById('display-brain-b-id').textContent = state.config.brainB.id;
-
+      loadBrainsList();
       toggleConfigModal();
     }
 
@@ -1186,6 +2009,7 @@
       if (state.isDemoMode) {
         btnText.textContent = 'Demo Mode Active';
         connInd.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        loadBrainsList();
         startScanProcess();
       } else {
         btnText.textContent = 'Load Demo Data';
@@ -1195,28 +2019,103 @@
 
     async function testApiConnection() {
       try {
-        const url = `${document.getElementById('cfg-base-url').value.replace(/\/$/, '')}/search/accessible`;
-        const headers = BrainAPI.getHeaders();
-        const res = await fetch(url, { headers });
+        const baseUrl = (document.getElementById('cfg-base-url').value || '').trim().replace(/\/$/, '');
+        const url = baseUrl.endsWith('/api') ? `${baseUrl}/app/state` : `${baseUrl}/api/app/state`;
+        
+        const headers = {};
+        const apiKey = document.getElementById('cfg-api-key').value;
+        if (apiKey) {
+          headers['Authorization'] = `Bearer ${apiKey}`;
+        }
+
+        const res = await fetch(url, { method: 'GET', headers });
         if (res.ok) {
-          alert('Successfully connected to TheBrain 15 Local API!');
+          showNotification('Connection Successful', 'Successfully connected to TheBrain 15 Local API endpoint (/api/app/state)!', 'success');
         } else {
-          alert(`API returned response status ${res.status}`);
+          showNotification('API Error', `API returned response status ${res.status}: ${res.statusText}`, 'error');
         }
       } catch (err) {
-        alert(`Failed to reach local API endpoint: ${err.message}\nMake sure TheBrain 15 is running locally on port 8001.`);
+        console.error('API Connection Test Failed:', err);
+        showNotification(
+          'CORS / Connection Error',
+          `Unable to reach ${document.getElementById('cfg-base-url').value.replace(/\/$/, '')}/app/state. When serving from origin http://127.0.0.1:5500, browser CORS checks block preflight requests if TheBrain local server lacks CORS headers. Ensure port 8001 is open or test directly in-app.`,
+          'error'
+        );
       }
+    }
+
+    function showNotification(title, message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto p-4 rounded-xl border shadow-2xl flex items-start gap-3 transition-all duration-300 transform translate-y-2 opacity-0 ${
+        type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200' :
+        type === 'error' ? 'bg-rose-950/90 border-rose-500/40 text-rose-200' :
+        'bg-slate-900/90 border-slate-700 text-slate-200'
+      }`;
+
+      const iconName = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
+
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-5 h-5 shrink-0 mt-0.5"></i>
+        <div class="flex-1 min-w-0">
+          <h5 class="font-semibold text-xs leading-tight">${escapeHtml(title)}</h5>
+          <p class="text-[11px] opacity-90 mt-1 leading-normal">${escapeHtml(message)}</p>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-100 p-0.5 shrink-0">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 5000);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-modal-title').textContent = title;
+        document.getElementById('confirm-modal-msg').textContent = message;
+        modal.classList.remove('hidden');
+
+        const btnCancel = document.getElementById('confirm-modal-cancel');
+        const btnOk = document.getElementById('confirm-modal-ok');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          btnCancel.removeEventListener('click', onCancel);
+          btnOk.removeEventListener('click', onOk);
+        };
+
+        const onCancel = () => { cleanup(); resolve(false); };
+        const onOk = () => { cleanup(); resolve(true); };
+
+        btnCancel.addEventListener('click', onCancel);
+        btnOk.addEventListener('click', onOk);
+      });
     }
 
     function updateScanUI(active, percent, msg) {
       const box = document.getElementById('scan-progress-box');
-      if (!active && percent === 100) {
+      if (!active) {
         box.classList.add('hidden');
         return;
       }
       box.classList.remove('hidden');
-      document.getElementById('scan-percentage').textContent = `${percent}%`;
-      document.getElementById('scan-progress-bar').style.width = `${percent}%`;
+      if (percent !== null && percent !== undefined) {
+        document.getElementById('scan-percentage').textContent = `${percent}%`;
+        document.getElementById('scan-progress-bar').style.width = `${percent}%`;
+      }
       document.getElementById('scan-detail-msg').textContent = msg;
     }
 
@@ -1234,6 +2133,7 @@
     // Initialize UI icons on load
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
+      loadBrainsList();
     });
   </script>
 </body>

@@ -1,0 +1,7 @@
+{
+  "liveServer.settings.proxy": {
+    "enable": true,
+    "proxyUri": "http://localhost:8001",
+    "baseUri": "/proxy"
+  }
+}
