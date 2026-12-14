@@ -32,6 +32,13 @@ export function ScanPanel() {
   const brainA = config.brainA;
   const brainB = config.brainB;
 
+  // Restored selection survives even when the brain is no longer in the
+  // catalogue (e.g. deleted server-side, or demo exit with a failed refresh).
+  // Render it as an option so the dropdown shows the live selection instead of
+  // blanking. Derived UI only — no store writes.
+  const orphanA = brainA.id && !availableBrains.some((b) => b.id === brainA.id) ? brainA : null;
+  const orphanB = brainB.id && !availableBrains.some((b) => b.id === brainB.id) ? brainB : null;
+
   const {
     mode,
     setMode,
@@ -163,6 +170,7 @@ export function ScanPanel() {
               className="w-full cursor-pointer rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
             >
               <option value="">Select Brain A...</option>
+              {orphanA && <option value={orphanA.id}>{orphanA.label || orphanA.id}</option>}
               {availableBrains.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -191,6 +199,7 @@ export function ScanPanel() {
               className="w-full cursor-pointer rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
             >
               <option value="">Select Brain B...</option>
+              {orphanB && <option value={orphanB.id}>{orphanB.label || orphanB.id}</option>}
               {availableBrains.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

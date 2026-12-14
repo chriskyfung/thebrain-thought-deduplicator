@@ -8,10 +8,16 @@ export async function startDemoWorker(): Promise<void> {
   started = true;
 }
 
-export function stopDemoWorker(): void {
+export async function stopDemoWorker(): Promise<void> {
   if (!started) return;
-  worker.stop();
   started = false;
+  // Best-effort shutdown: the demo worker exiting must never propagate
+  // failures back to demo-mode exit (or entry-failure recovery).
+  try {
+    await worker.stop();
+  } catch {
+    // Intentionally empty — shutdown failure must not block exit.
+  }
 }
 
 export function isDemoWorkerRunning(): boolean {

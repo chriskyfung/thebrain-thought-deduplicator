@@ -6,6 +6,7 @@ import { ScanPanel } from './ScanPanel';
 import { ScanControllerProvider } from './ScanControllerContext';
 import { server } from '@/data/mocks/node.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
+import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { useConfigStore } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 import { showNotification } from '@/lib/toast';
@@ -14,7 +15,7 @@ const BASE = 'http://localhost:8001';
 
 vi.mock('@/data/mocks/demoWorker.js', () => ({
   startDemoWorker: vi.fn(() => Promise.resolve()),
-  stopDemoWorker: vi.fn(),
+  stopDemoWorker: vi.fn(() => Promise.resolve()),
   isDemoWorkerRunning: vi.fn(() => true),
 }));
 vi.mock('@/lib/toast', () => ({ showNotification: vi.fn() }));
@@ -32,12 +33,15 @@ beforeEach(() => {
   useConfigStore.setState({ config: defaultConfig, availableBrains: [] });
   useScanStore.getState().reset();
   vi.clearAllMocks();
+  vi.mocked(stopDemoWorker).mockImplementation(() => Promise.resolve());
   server.listen({ onUnhandledFrame: 'error' });
 });
 
 afterEach(() => {
   server.resetHandlers();
   server.close();
+  useConfigStore.getState().stopApiPolling();
+  vi.useRealTimers();
 });
 
 const renderPanel = () =>
@@ -86,6 +90,305 @@ describe('ScanPanel demo mode', () => {
     expect(designPair).toBeDefined();
     expect(designPair!.thoughtA.label).toBe('UX Strategy');
     expect(designPair!.thoughtB.label).toBe('UX Strategy');
+
+    // Toggle demo off: persisted config must be restored and brains re-fetched.
+    const disableBtn = screen.getByRole('button', { name: /Disable Demo Mode/ });
+    fireEvent.click(disableBtn);
+    await waitFor(() => {
+      expect(useConfigStore.getState().availableBrains.length).toBe(MOCK_BRAINS.length);
+    });
+    expect(useConfigStore.getState().config).toEqual(defaultConfig);
+    expect(screen.getByRole('button', { name: /Enable Demo Mode/ })).toBeDefined();
+    expect(showNotification).toHaveBeenCalledWith('Demo Mode', 'Demo mode disabled.', 'info');
+  });
+
+  it('toggling demo off preserves a non-demo config and re-fetches real brains', async () => {
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    const disableBtn = screen.getByRole('button', { name: /Disable Demo Mode/ });
+    fireEvent.click(disableBtn);
+
+    await waitFor(() => {
+      expect(useConfigStore.getState().availableBrains.length).toBe(MOCK_BRAINS.length);
+    });
+    expect(useConfigStore.getState().config).toEqual(realConfig);
+    expect(useConfigStore.getState().availableBrains).toHaveLength(MOCK_BRAINS.length);
+    expect(screen.getByRole('button', { name: /Enable Demo Mode/ })).toBeDefined();
+  });
+
+  it('toggling demo off preserves config even when brain refresh fails', async () => {
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    // Brain refresh will fail during exit; config restore must not depend on it.
+    server.use(http.get(`${BASE}/api/brains`, () => new Response(null, { status: 500 })));
+
+    const disableBtn = screen.getByRole('button', { name: /Disable Demo Mode/ });
+    fireEvent.click(disableBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Enable Demo Mode/ })).toBeDefined();
+    });
+    expect(useConfigStore.getState().config).toEqual(realConfig);
+    expect(useConfigStore.getState().availableBrains).toEqual([]);
+    expect(showNotification).toHaveBeenCalledWith(
+      'Demo Mode',
+      expect.stringContaining('brains could not be refreshed'),
+      'error'
+    );
+  });
+
+  it('restores pre-demo config after reload mid-demo', async () => {
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    // Simulate a page reload mid-demo: Zustand rehydrates config from
+    // localStorage, which may now hold the demo-overwritten values. The
+    // apiKey may have been changed during demo mode; that change must be
+    // preserved while only the brains are restored.
+    const demoContaminatedConfig = {
+      ...defaultConfig,
+      apiKey: 'changed-key',
+      brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+      brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+    };
+    useConfigStore.setState({ config: demoContaminatedConfig });
+
+    // Re-render: the mount effect restores the pre-demo brain selection from
+    // sessionStorage, while keeping demo-time config changes (e.g. apiKey).
+    renderPanel();
+    await waitFor(() => {
+      expect(useConfigStore.getState().config.brainA.id).toBe('real-a');
+    });
+    expect(useConfigStore.getState().config).toEqual({
+      ...demoContaminatedConfig,
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    });
+    expect(sessionStorage.getItem('thebrain-pre-demo-config')).toBeNull();
+  });
+
+  it('ignores malformed pre-demo snapshot on reload', async () => {
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    // A malformed snapshot in sessionStorage must be ignored, leaving the
+    // persisted config intact.
+    sessionStorage.setItem(
+      'thebrain-pre-demo-config',
+      JSON.stringify({ brainA: { id: null as unknown as string, label: '' } })
+    );
+
+    renderPanel();
+
+    await waitFor(() => {
+      expect(useConfigStore.getState().config).toEqual(realConfig);
+    });
+    expect(sessionStorage.getItem('thebrain-pre-demo-config')).toBeNull();
+  });
+
+  it('clears pre-demo snapshot on demo exit', async () => {
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    const disableBtn = screen.getByRole('button', { name: /Disable Demo Mode/ });
+    fireEvent.click(disableBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Enable Demo Mode/ })).toBeDefined();
+    });
+
+    expect(sessionStorage.getItem('thebrain-pre-demo-config')).toBeNull();
+  });
+
+  it('completes demo exit and re-fetches brains even when worker shutdown hangs', async () => {
+    vi.mocked(stopDemoWorker).mockImplementation(() => new Promise(() => {}));
+    const realConfig = {
+      ...defaultConfig,
+      apiKey: 'real-key',
+      brainA: { id: 'real-a', label: 'Real A' },
+      brainB: { id: 'real-b', label: 'Real B' },
+    };
+    useConfigStore.setState({ config: realConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    const disableBtn = screen.getByRole<HTMLButtonElement>('button', {
+      name: /Disable Demo Mode/,
+    });
+    vi.useFakeTimers();
+    fireEvent.click(disableBtn);
+    expect(disableBtn.disabled).toBe(true);
+
+    // Shutdown never settles — exit must still complete after the timeout,
+    // restoring the saved config and re-enabling the toggle.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useConfigStore.getState().config).toEqual(realConfig);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: /Enable Demo Mode/ }).disabled
+    ).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('unlocks the UI and resumes polling when demo start fails and shutdown hangs', async () => {
+    vi.useFakeTimers();
+    server.use(http.get(`${BASE}/api/brains`, () => new Response(null, { status: 500 })));
+    vi.mocked(stopDemoWorker).mockImplementation(() => new Promise(() => {}));
+    const pollSpy = vi.spyOn(useConfigStore.getState(), 'startApiPolling');
+    useConfigStore.getState().stopApiPolling();
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole<HTMLButtonElement>('button', {
+      name: /Enable Demo Mode/,
+    });
+    fireEvent.click(demoBtn);
+
+    // Shutdown never settles — start failure handling must still complete
+    // after the timeout, unlocking the UI and resuming polling.
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'Demo Mode',
+      expect.stringContaining('Failed to start demo mode'),
+      'error'
+    );
+    expect(pollSpy).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('renders the restored brain as an option when absent from the catalogue', async () => {
+    useConfigStore.setState({
+      config: {
+        ...defaultConfig,
+        brainA: { id: 'real-x', label: 'Real X' },
+        brainB: { id: 'real-y', label: 'Real Y' },
+      },
+      availableBrains: [],
+    });
+
+    const { container } = renderPanel();
+
+    const selects = Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
+    expect(selects).toHaveLength(2);
+    const [selectA, selectB] = selects;
+    expect(selectA!.value).toBe('real-x');
+    expect(selectA!.options).toHaveLength(2);
+    expect(selectA!.options[1]?.textContent ?? '').toBe('Real X');
+    expect(selectB!.value).toBe('real-y');
+    expect(selectB!.options).toHaveLength(2);
+    expect(selectB!.options[1]?.textContent ?? '').toBe('Real Y');
+  });
+
+  it('does not render an orphan option when the restored brain is in the catalogue', async () => {
+    useConfigStore.setState({
+      config: defaultConfig,
+      availableBrains: MOCK_BRAINS,
+    });
+
+    const { container } = renderPanel();
+
+    const selects = Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
+    expect(selects).toHaveLength(2);
+    const [selectA, selectB] = selects;
+    expect(selectA!.value).toBe('brain-alpha-001');
+    expect(selectA!.options).toHaveLength(MOCK_BRAINS.length + 1);
+    expect(selectB!.value).toBe('brain-beta-002');
+    expect(selectB!.options).toHaveLength(MOCK_BRAINS.length + 1);
+  });
+
+  it('resumes API polling when demo start fails', async () => {
+    // Start from a clean slate: the panel mounts with polling already on.
+    useConfigStore.getState().stopApiPolling();
+    const pollSpy = vi.spyOn(useConfigStore.getState(), 'startApiPolling');
+
+    renderPanel();
+
+    vi.mocked(startDemoWorker).mockRejectedValueOnce(new Error('worker failed'));
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Enable Demo Mode/ })).toBeDefined();
+    });
+
+    await waitFor(() => {
+      expect(showNotification).toHaveBeenCalledWith(
+        'Demo Mode',
+        expect.stringContaining('Failed to start demo mode'),
+        'error'
+      );
+    });
+
+    // Polling was stopped when demo mode started, and must resume once demo
+    // start fails — the user is back on the real API.
+    expect(pollSpy).toHaveBeenCalledTimes(2);
   });
 
   it('Fetch Brains reports success via toast', async () => {
