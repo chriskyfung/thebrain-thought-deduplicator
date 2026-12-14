@@ -1,0 +1,190 @@
+import { persist } from 'zustand/middleware';
+import { create } from 'zustand';
+import { z } from 'zod';
+import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+
+// Ephemeral timer handle for periodic API health checks.
+// Not persisted — rebuilt on mount via startApiPolling.
+let apiPollingTimer: ReturnType<typeof setInterval> | null = null;
+
+const ConfigSchema = z.object({
+  baseUrl: z.string().url(),
+  apiKey: z.string().optional(),
+  brainA: z.object({ id: z.string(), label: z.string() }),
+  brainB: z.object({ id: z.string(), label: z.string() }),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+export { ConfigSchema };
+
+const defaultConfig: Config = {
+  baseUrl: 'http://localhost:8001/api',
+  apiKey: '',
+  brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+  brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+};
+
+interface ConfigState {
+  config: Config;
+  availableBrains: Array<{ id: string; name: string }>;
+  apiConnectionStatus: 'unknown' | 'testing' | 'connected' | 'disconnected';
+  lastTestedConfig: { baseUrl: string; apiKey?: string } | null;
+  pollingIntervalMs: number;
+  setConfig: (config: Partial<Config>) => void;
+  restoreConfig: (snapshot: Config) => void;
+  setBrain: (side: 'A' | 'B', brain: { id: string; name: string }) => void;
+  setAvailableBrains: (brains: Array<{ id: string; name: string }>) => void;
+  loadBrains: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
+  saveConfig: () => void;
+  testApiConnection: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
+  checkApiConnection: () => Promise<void>;
+  setApiConnectionStatus: (status: 'unknown' | 'testing' | 'connected' | 'disconnected') => void;
+  startApiPolling: (intervalMs?: number) => void;
+  stopApiPolling: () => void;
+  setPollingIntervalMs: (ms: number) => void;
+  resetConfig: () => void;
+}
+
+export const useConfigStore = create<ConfigState>()(
+  persist(
+    (set, get) => ({
+      config: defaultConfig,
+      availableBrains: [],
+      apiConnectionStatus: 'unknown',
+      lastTestedConfig: null,
+      pollingIntervalMs: 60_000,
+      setConfig: (partial) =>
+        set((state) => ({
+          config: { ...state.config, ...partial },
+        })),
+      restoreConfig: (snapshot) => set({ config: snapshot }),
+      setBrain: (side, brain) =>
+        set((state) => ({
+          config: {
+            ...state.config,
+            [side === 'A' ? 'brainA' : 'brainB']: {
+              id: brain.id,
+              label: brain.name,
+            },
+          },
+        })),
+      setAvailableBrains: (brains) =>
+        set((state) => ({
+          availableBrains: brains,
+          config:
+            brains.length === 0
+              ? {
+                  ...state.config,
+                  brainA: { id: '', label: '' },
+                  brainB: { id: '', label: '' },
+                }
+              : state.config,
+        })),
+      loadBrains: async (override?) => {
+        const { config } = get();
+        const client = createTheBrainClient({
+          baseUrl: override?.baseUrl ?? config.baseUrl,
+          apiKey: override?.apiKey ?? config.apiKey,
+        });
+        const data = await client.fetchBrains();
+        const normalized = Array.isArray(data)
+          ? data
+          : Array.isArray((data as Record<string, unknown>)['brains'])
+            ? (data as Record<string, unknown>)['brains']
+            : (data as Record<string, unknown>)['items'] || [];
+        const brains = Array.isArray(normalized) ? normalized : [];
+        const mapped = brains.map((b: unknown) => {
+          const r = b as Record<string, unknown>;
+          return {
+            id:
+              typeof r['id'] === 'string'
+                ? r['id']
+                : typeof r['brainId'] === 'string'
+                  ? r['brainId']
+                  : '',
+            name:
+              typeof r['name'] === 'string'
+                ? r['name']
+                : typeof r['title'] === 'string'
+                  ? r['title']
+                  : '',
+          };
+        });
+        get().setAvailableBrains(mapped);
+      },
+      saveConfig: () => {
+        // persist middleware handles localStorage automatically
+      },
+      testApiConnection: async (override) => {
+        const { config } = get();
+        const baseUrl = override?.baseUrl ?? config.baseUrl;
+        const apiKey = override?.apiKey ?? config.apiKey;
+        const client = createTheBrainClient({ baseUrl, apiKey });
+
+        set({ apiConnectionStatus: 'testing' });
+        try {
+          await client.getAppState();
+          set({
+            apiConnectionStatus: 'connected',
+            lastTestedConfig: { baseUrl, apiKey },
+          });
+        } catch (err) {
+          set({ apiConnectionStatus: 'disconnected' });
+          throw err;
+        }
+      },
+      checkApiConnection: async () => {
+        const { config } = get();
+        set({ apiConnectionStatus: 'testing' });
+        try {
+          const client = createTheBrainClient({ baseUrl: config.baseUrl, apiKey: config.apiKey });
+          await client.getAppState();
+          set({
+            apiConnectionStatus: 'connected',
+            lastTestedConfig: { baseUrl: config.baseUrl, apiKey: config.apiKey },
+          });
+        } catch {
+          set({ apiConnectionStatus: 'disconnected' });
+          // Swallow error — this is a background health check, not a user action.
+        }
+      },
+      setApiConnectionStatus: (status) => set({ apiConnectionStatus: status }),
+      startApiPolling: (intervalMs?) => {
+        if (intervalMs !== undefined) {
+          get().setPollingIntervalMs(intervalMs);
+        }
+        const { pollingIntervalMs } = get();
+        if (pollingIntervalMs <= 0 || apiPollingTimer !== null) {
+          return;
+        }
+        apiPollingTimer = setInterval(() => {
+          void get().checkApiConnection();
+        }, pollingIntervalMs);
+      },
+      stopApiPolling: () => {
+        if (apiPollingTimer !== null) {
+          clearInterval(apiPollingTimer);
+          apiPollingTimer = null;
+        }
+      },
+      setPollingIntervalMs: (ms) => {
+        set({ pollingIntervalMs: Math.max(0, ms) });
+        if (apiPollingTimer !== null) {
+          clearInterval(apiPollingTimer);
+          apiPollingTimer = null;
+          const { pollingIntervalMs: newInterval } = get();
+          if (newInterval > 0) {
+            apiPollingTimer = setInterval(() => {
+              void get().checkApiConnection();
+            }, newInterval);
+          }
+        }
+      },
+      resetConfig: () => set({ config: defaultConfig }),
+    }),
+    {
+      name: 'thebrain-config-storage',
+      partialize: (state) => ({ config: state.config }),
+    }
+  )
+);
