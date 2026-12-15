@@ -7,7 +7,11 @@ import { argv, env, exit } from 'node:process';
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
 const DIST = resolve(ROOT, 'dist');
 const HOST = env.HOST ?? 'localhost'; // bind loopback by default; HOST env overrides
-const PORT = Number(env.PORT ?? 7173);
+const parsedPort = Number(env.PORT);
+const PORT = Number.isFinite(parsedPort) ? parsedPort : 7173;
+if (env.PORT !== undefined && !Number.isFinite(parsedPort)) {
+  console.warn(`serve: invalid PORT "${env.PORT}"; using default ${PORT}`);
+}
 const TARGET = (env.THEBRAIN_PROXY_TARGET ?? 'http://localhost:11522').replace(/\/+$/, '');
 
 const PROXY_TIMEOUT_MS = 10_000;
