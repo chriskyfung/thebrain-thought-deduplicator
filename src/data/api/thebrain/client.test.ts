@@ -39,6 +39,12 @@ describe('createTheBrainClient', () => {
     expect(capturedAuth).toBeNull();
   });
 
+  it('builds /api/v2/app/state from a relative v2 baseUrl via MSW', async () => {
+    const client = createTheBrainClient({ baseUrl: '/api/v2' });
+    const res = await client.getAppState();
+    expect(res.currentBrainId).toBe('brain-alpha-001');
+  });
+
   it('sends Authorization: Bearer when apiKey is configured', async () => {
     const client = createTheBrainClient({ baseUrl: BASE, apiKey: 'demo-secret' });
     await client.getAppState();
