@@ -243,3 +243,7 @@ $RECYCLE.BIN/
 
 .agents/skills/
 skills-lock.json
+
+# Build output
+dist/
+release/
