@@ -1,6 +1,6 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { argv, env, exit } from 'node:process';
 
@@ -37,7 +37,7 @@ export function resolveStaticPath(distDir, pathname) {
   if (pathname.includes('..')) return null;
   const safe = pathname === '/' ? '/index.html' : pathname;
   const candidate = resolve(distDir, safe.slice(1));
-  return candidate.startsWith(`${distDir}/`) ? candidate : null;
+  return candidate.startsWith(`${distDir}${sep}`) ? candidate : null;
 }
 
 /**

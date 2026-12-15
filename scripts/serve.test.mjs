@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { resolve } from 'node:path';
 import { resolveTarget, resolveStaticPath } from './serve.mjs';
 
 const TARGET = 'http://localhost:11522';
-const DIST = '/tmp/thebrain-dedup-dist';
+const DIST = resolve('/tmp/thebrain-dedup-dist');
 
 describe('resolveTarget', () => {
   it('forwards /api paths unchanged', () => {
@@ -27,11 +28,13 @@ describe('resolveTarget', () => {
 
 describe('resolveStaticPath', () => {
   it('maps an asset under dist', () => {
-    expect(resolveStaticPath(DIST, '/assets/index-Dg4.js')).toBe(`${DIST}/assets/index-Dg4.js`);
+    expect(resolveStaticPath(DIST, '/assets/index-Dg4.js')).toBe(
+      resolve(DIST, 'assets/index-Dg4.js')
+    );
   });
 
   it('maps root to index.html', () => {
-    expect(resolveStaticPath(DIST, '/')).toBe(`${DIST}/index.html`);
+    expect(resolveStaticPath(DIST, '/')).toBe(resolve(DIST, 'index.html'));
   });
 
   it('rejects path traversal', () => {
