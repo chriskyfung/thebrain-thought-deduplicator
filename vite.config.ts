@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
       proxy,
     },
     preview: {
+      port: 7173,
       proxy,
     },
     build: {
