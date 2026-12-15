@@ -5,15 +5,22 @@ import { Providers } from './providers';
 import { AppShell } from './AppShell';
 import { ScanPanel } from '@/features/scan/ScanPanel';
 import { ResultsList } from '@/features/results/ResultsList';
-import { ComparisonModal } from '@/features/compare/ComparisonModal';
-import { MergeModal } from '@/features/compare/MergeModal';
-import { ConfigModal } from '@/features/config/ConfigModal';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { NavigationQueue } from '@/data/api/thebrain/navigation.js';
 import { createTheBrainClient } from '@/data/api/thebrain/client.js';
 import { ScanControllerProvider } from '@/features/scan/ScanControllerContext';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
+
+const ComparisonModal = React.lazy(() =>
+  import('@/features/compare/ComparisonModal').then((m) => ({ default: m.ComparisonModal }))
+);
+const MergeModal = React.lazy(() =>
+  import('@/features/compare/MergeModal').then((m) => ({ default: m.MergeModal }))
+);
+const ConfigModal = React.lazy(() =>
+  import('@/features/config/ConfigModal').then((m) => ({ default: m.ConfigModal }))
+);
 
 export function App() {
   const {
@@ -52,13 +59,21 @@ export function App() {
           <ScanPanel />
           <ResultsList />
         </ScanControllerProvider>
-        <ComparisonModal
-          open={compareModalOpen}
-          onClose={() => setCompareModalOpen(false, null)}
-          navQueue={navQueue}
-        />
-        <MergeModal open={mergeModalOpen} onClose={() => setMergeModalOpen(false)} />
-        <ConfigModal open={configModalOpen} onClose={() => setConfigModalOpen(false)} />
+        <React.Suspense fallback={null}>
+          {compareModalOpen && (
+            <ComparisonModal
+              open={compareModalOpen}
+              onClose={() => setCompareModalOpen(false, null)}
+              navQueue={navQueue}
+            />
+          )}
+          {mergeModalOpen && (
+            <MergeModal open={mergeModalOpen} onClose={() => setMergeModalOpen(false)} />
+          )}
+          {configModalOpen && (
+            <ConfigModal open={configModalOpen} onClose={() => setConfigModalOpen(false)} />
+          )}
+        </React.Suspense>
         <ConfirmationModal
           open={confirmModalOpen}
           title={confirmTitle}
