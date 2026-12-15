@@ -53,6 +53,7 @@ jobs:
         if: github.repository_owner == github.actor
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ env.draft && github.sha || '' }}
           draft: ${{ env.draft }}
           prerelease: ${{ env.draft }}
           generate_release_notes: true
