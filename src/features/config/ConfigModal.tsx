@@ -83,10 +83,17 @@ export function ConfigModal({ open, onClose }: ConfigModalProps) {
               type="text"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="/api/v2"
               className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-slate-200 focus:border-indigo-500 focus:outline-none"
             />
             <p className="mt-1 text-[10px] text-slate-500">
-              Default local port for TheBrain 15 desktop client
+              Proxied local (recommended): /api/v2 for the current API or /api for v1 on older
+              builds. The dev/prod server forwards to THEBRAIN_PROXY_TARGET (default
+              localhost:11522).
+            </p>
+            <p className="mt-1 text-[10px] text-slate-500">
+              Absolute URLs call TheBrain directly and are blocked by CORS unless the desktop app
+              allows your origin.
             </p>
           </div>
 

@@ -28,11 +28,52 @@ See [AGENTS.md](AGENTS.md) for layer rules and conventions.
 
 ## Commands
 
-- `pnpm dev` — Start dev server (proxy /api → http://localhost:8001)
+- `pnpm dev` — Dev server: proxies /api to THEBRAIN_PROXY_TARGET (default localhost:11522)
 - `pnpm build` — Typecheck + production build
+- `pnpm start` — Serve dist/ locally with the same /api proxy (run build first)
+- `pnpm preview` — Same proxy via Vite preview
 - `pnpm test` — Run vitest suite
 - `pnpm lint` — Run ESLint
 - `pnpm format` — Run Prettier
+
+## Local API endpoint
+
+The app talks to TheBrain 15 Local API through a same-origin `/api` proxy, so the
+browser never issues cross-origin requests that TheBrain would block with CORS
+(the desktop app does not send `Access-Control-Allow-Origin`).
+
+| Variable                | Purpose                                              | Default                  |
+| ----------------------- | ---------------------------------------------------- | ------------------------ |
+| `THEBRAIN_PROXY_TARGET` | Origin the dev/prod server forwards `/api` to        | `http://localhost:11522` |
+| `VITE_API_BASE_URL`     | Seed base URL for fresh installs (ConfigModal field) | `/api/v2`                |
+
+Change the target per run without editing code:
+
+```bash
+THEBRAIN_PROXY_TARGET=http://localhost:8001 pnpm dev
+```
+
+Restart the server after changing `.env`.
+
+### API version
+
+The seed default is `/api/v2` — TheBrain Local API v2, the current version
+(`http://localhost:11522/api/v2`). The OpenAPI schemas for every operation this
+app uses are identical between v1 and v2, so either version works today.
+
+### Older TheBrain builds — v1 fallback
+
+If your TheBrain desktop build predates the `:11522` port or only exposes API v1:
+
+1. In ConfigModal, set the API base endpoint to `/api` (v1 paths).
+2. If the port isn't `:11522`, point the proxy at it and restart:
+
+   ```bash
+   THEBRAIN_PROXY_TARGET=http://localhost:8001 pnpm dev
+   ```
+
+The `:8001` port remains fully supported this way; it is simply no longer the
+default.
 
 ## License
 
