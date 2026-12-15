@@ -2,13 +2,16 @@ import { persist } from 'zustand/middleware';
 import { create } from 'zustand';
 import { z } from 'zod';
 import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { DEFAULT_API_BASE_URL, LEGACY_API_BASE_URLS, env } from '@/lib/env.js';
 
 // Ephemeral timer handle for periodic API health checks.
 // Not persisted — rebuilt on mount via startApiPolling.
 let apiPollingTimer: ReturnType<typeof setInterval> | null = null;
 
 const ConfigSchema = z.object({
-  baseUrl: z.string().url(),
+  // Relative proxied path (/api, /api/v2) or an absolute URL (direct mode;
+  // direct mode may be CORS-blocked by TheBrain).
+  baseUrl: z.union([z.string().startsWith('/'), z.string().url()]),
   apiKey: z.string().optional(),
   brainA: z.object({ id: z.string(), label: z.string() }),
   brainB: z.object({ id: z.string(), label: z.string() }),
@@ -18,11 +21,56 @@ export type Config = z.infer<typeof ConfigSchema>;
 export { ConfigSchema };
 
 const defaultConfig: Config = {
-  baseUrl: 'http://localhost:8001/api',
+  baseUrl: env.VITE_API_BASE_URL,
   apiKey: '',
   brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
   brainB: { id: 'brain-beta-002', label: 'Project Archives' },
 };
+
+// One-way migration for persisted configs written before the endpoint became
+// configurable. Exact legacy defaults only: any custom URL (including a
+// manually set :11522 or a v1 /api choice) is preserved verbatim.
+// Zustand persist calls migrate(state, storedVersion) only when the stored
+// version differs from options.version (current store writes version: 1;
+// pre-existing localStorage carries version: 0).
+export function migrateConfigState(persistedState: unknown): Pick<ConfigState, 'config'> {
+  const state = persistedState && typeof persistedState === 'object' ? persistedState : {};
+  const rawConfig: Record<string, unknown> =
+    state && 'config' in state && state.config && typeof state.config === 'object'
+      ? (state.config as Record<string, unknown>)
+      : {};
+
+  const legacyBase =
+    typeof rawConfig['baseUrl'] === 'string' ? rawConfig['baseUrl'].replace(/\/+$/, '') : undefined;
+  const baseUrl =
+    legacyBase && LEGACY_API_BASE_URLS.includes(legacyBase)
+      ? env.VITE_API_BASE_URL
+      : typeof rawConfig['baseUrl'] === 'string'
+        ? rawConfig['baseUrl']
+        : DEFAULT_API_BASE_URL;
+
+  return {
+    config: {
+      ...defaultConfig,
+      baseUrl,
+      apiKey: typeof rawConfig['apiKey'] === 'string' ? rawConfig['apiKey'] : defaultConfig.apiKey,
+      brainA:
+        rawConfig['brainA'] &&
+        typeof rawConfig['brainA'] === 'object' &&
+        'id' in rawConfig['brainA'] &&
+        'label' in rawConfig['brainA']
+          ? (rawConfig['brainA'] as Config['brainA'])
+          : defaultConfig.brainA,
+      brainB:
+        rawConfig['brainB'] &&
+        typeof rawConfig['brainB'] === 'object' &&
+        'id' in rawConfig['brainB'] &&
+        'label' in rawConfig['brainB']
+          ? (rawConfig['brainB'] as Config['brainB'])
+          : defaultConfig.brainB,
+    },
+  };
+}
 
 interface ConfigState {
   config: Config;
@@ -181,6 +229,8 @@ export const useConfigStore = create<ConfigState>()(
     {
       name: 'thebrain-config-storage',
       partialize: (state) => ({ config: state.config }),
+      version: 1,
+      migrate: migrateConfigState,
     }
   )
 );
