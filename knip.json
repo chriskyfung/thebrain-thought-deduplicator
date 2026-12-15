@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": ["src/main.tsx", "src/test/setup.ts"],
+  "entry": ["src/main.tsx", "src/test/setup.ts", "scripts/serve.mjs"],
   "ignore": ["src/components/ui/*"],
   "ignoreDependencies": ["react", "react-dom"],
   "ignoreBinaries": [
