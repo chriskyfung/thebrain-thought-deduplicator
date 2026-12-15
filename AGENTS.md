@@ -9,7 +9,7 @@
 
 ## Commands
 
-- `pnpm dev` — dev server (proxy /api → http://localhost:8001)
+- `pnpm dev` — dev server: proxies /api to THEBRAIN_PROXY_TARGET (default localhost:11522)
 - `pnpm build` — typecheck + production build
 - `pnpm test` — vitest run
 - `pnpm lint` — eslint

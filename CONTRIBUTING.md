@@ -28,7 +28,7 @@ git clone https://github.com/chriskyfung/thebrain-thought-deduplicator.git
 cd thebrain-thought-deduplicator
 pnpm install
 
-# Start the dev server (proxies /api → http://localhost:8001)
+# Start the dev server (proxies /api to THEBRAIN_PROXY_TARGET, default localhost:11522)
 pnpm dev
 ```
 

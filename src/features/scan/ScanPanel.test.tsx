@@ -10,6 +10,7 @@ import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { useConfigStore } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 import { showNotification } from '@/lib/toast';
+import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
 
 const BASE = 'http://localhost:8001';
 
@@ -23,7 +24,7 @@ vi.mock('@/lib/toast', () => ({ showNotification: vi.fn() }));
 const queryClient = new QueryClient();
 
 const defaultConfig = {
-  baseUrl: 'http://localhost:8001/api',
+  baseUrl: LEGACY_API_BASE_URLS[0]!,
   apiKey: '',
   brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
   brainB: { id: 'brain-beta-002', label: 'Project Archives' },

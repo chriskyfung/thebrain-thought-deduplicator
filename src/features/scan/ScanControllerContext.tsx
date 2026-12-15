@@ -12,6 +12,7 @@ import { createTheBrainClient } from '@/data/api/thebrain/client.js';
 import { inspectPair, computeAvailability, type DetailFailure } from './inspectPair.js';
 import { showNotification } from '@/lib/toast';
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
+import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
 import { useConfigStore, ConfigSchema, type Config } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 
@@ -177,7 +178,7 @@ export function ScanControllerProvider({ children }: { children: React.ReactNode
       const strategy = STRATEGY_REGISTRY[m];
       const { config: currentConfig } = useConfigStore.getState();
       const client = createTheBrainClient({
-        baseUrl: isDemoActive ? 'http://localhost:8001/api' : currentConfig.baseUrl,
+        baseUrl: isDemoActive ? DEMO_BASE_URL : currentConfig.baseUrl,
         apiKey: isDemoActive ? '' : currentConfig.apiKey,
       });
 
@@ -366,7 +367,7 @@ export function ScanControllerProvider({ children }: { children: React.ReactNode
       configSnapshot.current = { config: useConfigStore.getState().config };
       savePreDemoSnapshot(configSnapshot.current.config);
       await startDemoWorker();
-      await loadBrains({ baseUrl: 'http://localhost:8001/api', apiKey: '' });
+      await loadBrains({ baseUrl: DEMO_BASE_URL, apiKey: '' });
 
       const state = useConfigStore.getState();
       const currentConfig = state.config;

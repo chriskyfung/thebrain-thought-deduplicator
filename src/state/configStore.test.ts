@@ -3,7 +3,8 @@ import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
 import { handlers } from '@/data/mocks/handlers.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
-import { useConfigStore } from './configStore.js';
+import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
+import { useConfigStore, migrateConfigState } from './configStore.js';
 import type { Config } from './configStore.js';
 
 const server = setupServer(...handlers);
@@ -22,11 +23,14 @@ afterAll(() => server.close());
 const STORAGE_KEY = 'thebrain-config-storage';
 
 const defaultTestConfig: Config = {
-  baseUrl: 'http://localhost:8001/api',
+  baseUrl: LEGACY_API_BASE_URLS[0]!,
   apiKey: '',
   brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
   brainB: { id: 'brain-beta-002', label: 'Project Archives' },
 };
+
+const demoBrainA = { id: 'brain-alpha-001', label: 'Main Knowledge Base' };
+const demoBrainB = { id: 'brain-beta-002', label: 'Project Archives' };
 
 describe('configStore', () => {
   it('loadBrains populates availableBrains via MSW', async () => {
@@ -287,5 +291,53 @@ describe('configStore api polling', () => {
     expect(useConfigStore.getState().apiConnectionStatus).toBe('connected');
 
     checkSpy.mockRestore();
+  });
+});
+
+describe('migrateConfigState', () => {
+  const legacyConfig = {
+    baseUrl: LEGACY_API_BASE_URLS[0]!,
+    apiKey: 'old-key',
+    brainA: demoBrainA,
+    brainB: demoBrainB,
+  };
+
+  it('migrates legacy :8001/api baseUrl to the /api/v2 seed', () => {
+    const result = migrateConfigState({ config: legacyConfig });
+    expect(result.config.baseUrl).toBe('/api/v2');
+    expect(result.config.apiKey).toBe('old-key');
+    expect(result.config.brainA).toEqual(demoBrainA);
+  });
+
+  it('migrates legacy bare :8001 baseUrl to the /api/v2 seed', () => {
+    const result = migrateConfigState({
+      config: { ...legacyConfig, baseUrl: LEGACY_API_BASE_URLS[1] },
+    });
+    expect(result.config.baseUrl).toBe('/api/v2');
+  });
+
+  it('ignores a trailing slash on the legacy base URL', () => {
+    const result = migrateConfigState({
+      config: { ...legacyConfig, baseUrl: 'http://localhost:8001/api/' },
+    });
+    expect(result.config.baseUrl).toBe('/api/v2');
+  });
+
+  it('preserves a custom absolute URL instead of overwriting it', () => {
+    const result = migrateConfigState({
+      config: { ...legacyConfig, baseUrl: 'http://localhost:9999/api' },
+    });
+    expect(result.config.baseUrl).toBe('http://localhost:9999/api');
+  });
+
+  it('preserves a manual v1 relative baseUrl', () => {
+    const result = migrateConfigState({ config: { ...legacyConfig, baseUrl: '/api' } });
+    expect(result.config.baseUrl).toBe('/api');
+  });
+
+  it('falls back to the seed when the persisted config is missing or malformed', () => {
+    expect(migrateConfigState({}).config.baseUrl).toBe('/api/v2');
+    expect(migrateConfigState(null).config.baseUrl).toBe('/api/v2');
+    expect(migrateConfigState({ config: { baseUrl: 123 } }).config.baseUrl).toBe('/api/v2');
   });
 });

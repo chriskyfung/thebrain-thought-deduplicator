@@ -1,21 +1,30 @@
 import { http, type HttpHandler } from 'msw';
 import { MOCK_BRAINS, MOCK_DATA_THOUGHTS_A, MOCK_DATA_THOUGHTS_B } from './fixtures.js';
+import { DEMO_BASE_URL } from './demoBase.js';
 
-const BASE = 'http://localhost:8001';
+const DEMO_BARE_BASE = DEMO_BASE_URL.replace(/\/api$/, '');
 
-// Register both /api-prefixed and bare variants for every route so MSW intercepts
-// requests regardless of whether config.baseUrl ends with /api, omits /api, or uses
-// a custom host/port / relative proxy path.
-function both(
+// Register every route under every shape the app can produce so MSW intercepts
+// regardless of config.baseUrl:
+//   /api          and /api/v2   — relative, proxied by the dev/prod server
+//   :8001/api     and :8001/api/v2 — absolute demo origin
+//   :8001         — absolute origin without the /api prefix
+function variants(
   method: 'get' | 'post' | 'delete',
   path: string,
   handler: Parameters<typeof http.get>[1]
 ): HttpHandler[] {
-  return [http[method](`${BASE}/api${path}`, handler), http[method](`${BASE}${path}`, handler)];
+  return [
+    http[method](`/api${path}`, handler),
+    http[method](`/api/v2${path}`, handler),
+    http[method](`${DEMO_BASE_URL}${path}`, handler),
+    http[method](`${DEMO_BARE_BASE}/api/v2${path}`, handler),
+    http[method](`${DEMO_BARE_BASE}${path}`, handler),
+  ];
 }
 
 export const handlers: HttpHandler[] = [
-  ...both('get', '/app/state', () => {
+  ...variants('get', '/app/state', () => {
     return new Response(
       JSON.stringify({
         currentBrainId: 'brain-alpha-001',
@@ -47,25 +56,25 @@ export const handlers: HttpHandler[] = [
     );
   }),
 
-  ...both('post', '/app/brain/:brainId/open', () => {
+  ...variants('post', '/app/brain/:brainId/open', () => {
     return new Response(JSON.stringify({ success: true }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }),
 
-  ...both('post', '/app/brain/:brainId/thought/:thoughtId/activate', () => {
+  ...variants('post', '/app/brain/:brainId/thought/:thoughtId/activate', () => {
     return new Response(JSON.stringify({ success: true }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }),
 
-  ...both('get', '/brains', () => {
+  ...variants('get', '/brains', () => {
     return new Response(JSON.stringify(MOCK_BRAINS), {
       headers: { 'Content-Type': 'application/json' },
     });
   }),
 
-  ...both('get', '/thoughts/:brainId/:thoughtId/graph', ({ params }) => {
+  ...variants('get', '/thoughts/:brainId/:thoughtId/graph', ({ params }) => {
     const brainId = params['brainId'] as string;
     const thoughtId = params['thoughtId'] as string;
     const list = brainId === 'brain-alpha-001' ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
@@ -75,7 +84,7 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  ...both('get', '/notes/:brainId/:thoughtId/text', ({ params }) => {
+  ...variants('get', '/notes/:brainId/:thoughtId/text', ({ params }) => {
     const brainId = params['brainId'] as string;
     const thoughtId = params['thoughtId'] as string;
     const list = brainId === 'brain-alpha-001' ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
@@ -85,7 +94,7 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  ...both('get', '/search/:brainId', ({ params, request }) => {
+  ...variants('get', '/search/:brainId', ({ params, request }) => {
     const brainId = params['brainId'] as string;
     const list = brainId === 'brain-alpha-001' ? MOCK_DATA_THOUGHTS_A : MOCK_DATA_THOUGHTS_B;
     const searchParams = new URL(request.url).searchParams;
@@ -102,7 +111,7 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  ...both('delete', '/thoughts/:brainId/:thoughtId', () => {
+  ...variants('delete', '/thoughts/:brainId/:thoughtId', () => {
     return new Response(JSON.stringify({ success: true }), {
       headers: { 'Content-Type': 'application/json' },
     });
