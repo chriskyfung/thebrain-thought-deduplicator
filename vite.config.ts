@@ -20,13 +20,7 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [
-      react(),
-      tailwindcss(),
-      ...(process.env.ANALYZE === 'true'
-        ? [visualizer({ filename: 'dist/stats.html', open: false, gzipSize: true })]
-        : []),
-    ],
+    plugins: [react(), tailwindcss()],
     server: {
       port: 7173,
       proxy,
@@ -37,10 +31,11 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: true,
-      rollupOptions: {
-        plugins: [visualizer({ filename: 'dist/stats.html', open: false })],
-      },
       rolldownOptions: {
+        plugins:
+          process.env.ANALYZE === 'true'
+            ? [visualizer({ filename: 'dist/stats.html', open: false, gzipSize: true })]
+            : [],
         output: {
           codeSplitting: {
             groups: [

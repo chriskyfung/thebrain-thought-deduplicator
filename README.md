@@ -30,6 +30,7 @@ See [AGENTS.md](AGENTS.md) for layer rules and conventions.
 
 - `pnpm dev` — Dev server: proxies /api to THEBRAIN_PROXY_TARGET (default localhost:11522)
 - `pnpm build` — Typecheck + production build
+- `ANALYZE=true pnpm build` — Production build with bundle stats (`dist/stats.html`)
 - `pnpm start` — Serve dist/ locally with the same /api proxy (run build first)
 - `pnpm preview` — Same proxy via Vite preview
 - `pnpm test` — Run vitest suite
