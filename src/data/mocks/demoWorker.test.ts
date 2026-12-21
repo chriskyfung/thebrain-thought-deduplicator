@@ -102,3 +102,108 @@ describe('isDemoWorkerRunning', () => {
     expect(mockStop).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('lifecycle serialization', () => {
+  it('deduplicates concurrent startDemoWorker calls to one worker.start', async () => {
+    let resolveStart!: () => void;
+    mockStart.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStart = resolve;
+        })
+    );
+
+    const { startDemoWorker, isDemoWorkerRunning } = await importModule();
+    const p1 = startDemoWorker();
+    const p2 = startDemoWorker();
+
+    await vi.waitFor(() => {
+      expect(mockStart).toHaveBeenCalledTimes(1);
+    });
+    expect(isDemoWorkerRunning()).toBe(false);
+
+    resolveStart();
+    await Promise.all([p1, p2]);
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(isDemoWorkerRunning()).toBe(true);
+  });
+
+  it('stops worker and leaves isDemoWorkerRunning false when stopDemoWorker races an in-flight start', async () => {
+    let resolveStart!: () => void;
+    mockStart.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStart = resolve;
+        })
+    );
+
+    const { startDemoWorker, stopDemoWorker, isDemoWorkerRunning } = await importModule();
+    const startPromise = startDemoWorker();
+
+    await vi.waitFor(() => {
+      expect(mockStart).toHaveBeenCalledTimes(1);
+    });
+
+    const stopPromise = stopDemoWorker();
+    resolveStart();
+
+    await Promise.all([startPromise, stopPromise]);
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(isDemoWorkerRunning()).toBe(false);
+  });
+
+  it('propagates start rejection to startDemoWorker, resolves stopDemoWorker, and allows retry', async () => {
+    let rejectStart!: (err: Error) => void;
+    mockStart.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectStart = reject;
+        })
+    );
+
+    const { startDemoWorker, stopDemoWorker, isDemoWorkerRunning } = await importModule();
+    const startPromise = startDemoWorker();
+
+    await vi.waitFor(() => {
+      expect(mockStart).toHaveBeenCalledTimes(1);
+    });
+
+    const stopPromise = stopDemoWorker();
+    rejectStart(new Error('sw failed'));
+
+    await expect(startPromise).rejects.toThrow('sw failed');
+    await expect(stopPromise).resolves.toBeUndefined();
+    expect(mockStop).not.toHaveBeenCalled();
+    expect(isDemoWorkerRunning()).toBe(false);
+
+    mockStart.mockResolvedValueOnce(undefined);
+    await expect(startDemoWorker()).resolves.toBeUndefined();
+    expect(mockStart).toHaveBeenCalledTimes(2);
+    expect(isDemoWorkerRunning()).toBe(true);
+  });
+
+  it('waits for an in-flight stop before starting again', async () => {
+    let resolveStop!: () => void;
+    mockStop.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStop = resolve;
+        })
+    );
+
+    const { startDemoWorker, stopDemoWorker, isDemoWorkerRunning } = await importModule();
+    await startDemoWorker();
+
+    const stopPromise = stopDemoWorker();
+    const restartPromise = startDemoWorker();
+
+    // Restart must not invoke worker.start until worker.stop finishes.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockStart).toHaveBeenCalledTimes(1);
+
+    resolveStop();
+    await Promise.all([stopPromise, restartPromise]);
+    expect(mockStart).toHaveBeenCalledTimes(2);
+    expect(isDemoWorkerRunning()).toBe(true);
+  });
+});
