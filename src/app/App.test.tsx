@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { server } from '@/data/mocks/node.js';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
 import type { DuplicatePair, MatchFlags } from '@/domain/comparison/pair.js';
@@ -77,6 +78,16 @@ async function loadAppModules() {
   return { App, useUIStore, useConfigStore, useScanStore };
 }
 
+/**
+ * Renders the app and drains pending lazy-chunk resolutions (React Query
+ * devtools, lazy modals) inside `act`, so no "suspended resource finished
+ * loading inside a test" warning leaks between assertions.
+ */
+async function renderApp(app: ReactElement) {
+  render(app);
+  await act(async () => {});
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   server.listen({ onUnhandledFrame: 'bypass' });
@@ -87,13 +98,19 @@ afterEach(async () => {
   server.close();
   const { useConfigStore } = await import('@/state/configStore');
   useConfigStore.getState().stopApiPolling();
+  // Unregister path mocks registered by individual tests (no-ops otherwise),
+  // then reset the module registry so the next test starts fresh even if a
+  // previous assertion threw before inline cleanup could run.
+  vi.doUnmock('@/features/config/ConfigModal');
+  vi.doUnmock('@/features/compare/MergeModal');
+  vi.resetModules();
   vi.restoreAllMocks();
 });
 
 describe('App lazy modals', () => {
   it('renders the app shell with no dialogs open initially', async () => {
     const { App } = await loadAppModules();
-    render(<App />);
+    await renderApp(<App />);
 
     expect(screen.getByText('TheBrain 15 Deduplicator')).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -101,7 +118,7 @@ describe('App lazy modals', () => {
 
   it('lazy-loads ConfigModal on open and discards unsaved edits on reopen', async () => {
     const { App } = await loadAppModules();
-    render(<App />);
+    await renderApp(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
 
@@ -131,7 +148,7 @@ describe('App lazy modals', () => {
       useScanStore.setState({ rawPairs: [samplePair] });
     });
 
-    render(<App />);
+    await renderApp(<App />);
 
     act(() => {
       useUIStore.getState().setCompareModalOpen(true, samplePair.id);
@@ -153,7 +170,6 @@ describe('App lazy modals', () => {
   });
 
   it('shows ModalLoadingFallback while a lazy modal chunk is loading', async () => {
-    vi.resetModules();
     let resolveModal!: (mod: { ConfigModal: () => React.ReactNode }) => void;
     vi.doMock(
       '@/features/config/ConfigModal',
@@ -164,7 +180,7 @@ describe('App lazy modals', () => {
     );
 
     const { App } = await loadAppModules();
-    render(<App />);
+    await renderApp(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
 
@@ -175,14 +191,10 @@ describe('App lazy modals', () => {
       resolveModal({ ConfigModal: () => <div role="dialog">Mock Settings</div> });
     });
     expect((await screen.findByRole('dialog')).textContent).toContain('Mock Settings');
-
-    vi.doUnmock('@/features/config/ConfigModal');
-    vi.resetModules();
   });
 
   it('isolates chunk load failure in ModalErrorBoundary without unmounting App or sibling modals', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.resetModules();
     vi.doMock('@/features/compare/MergeModal', () =>
       Promise.reject(new Error('Failed to fetch dynamically imported module'))
     );
@@ -192,7 +204,7 @@ describe('App lazy modals', () => {
       useScanStore.setState({ rawPairs: [samplePair] });
     });
 
-    render(<App />);
+    await renderApp(<App />);
 
     act(() => {
       useUIStore.getState().setCompareModalOpen(true, samplePair.id);
@@ -216,8 +228,5 @@ describe('App lazy modals', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
     expect(useUIStore.getState().mergeModalOpen).toBe(false);
-
-    vi.doUnmock('@/features/compare/MergeModal');
-    vi.resetModules();
   });
 });
