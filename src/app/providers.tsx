@@ -4,7 +4,9 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 
-const ReactQueryDevtools = import.meta.env.DEV
+type DevtoolsComponent = React.ComponentType<{ initialIsOpen?: boolean }>;
+
+const ReactQueryDevtools: DevtoolsComponent = import.meta.env.DEV
   ? React.lazy(() =>
       import('@tanstack/react-query-devtools').then((m) => ({
         default: m.ReactQueryDevtools,
