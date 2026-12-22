@@ -5,15 +5,39 @@ import { Providers } from './providers';
 import { AppShell } from './AppShell';
 import { ScanPanel } from '@/features/scan/ScanPanel';
 import { ResultsList } from '@/features/results/ResultsList';
-import { ComparisonModal } from '@/features/compare/ComparisonModal';
-import { MergeModal } from '@/features/compare/MergeModal';
-import { ConfigModal } from '@/features/config/ConfigModal';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { NavigationQueue } from '@/data/api/thebrain/navigation.js';
 import { createTheBrainClient } from '@/data/api/thebrain/client.js';
 import { ScanControllerProvider } from '@/features/scan/ScanControllerContext';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
+import { ModalErrorBoundary, ModalLoadingFallback } from './ModalErrorBoundary';
+
+const ComparisonModal = React.lazy(() =>
+  import('@/features/compare/ComparisonModal').then((m) => ({ default: m.ComparisonModal }))
+);
+const MergeModal = React.lazy(() =>
+  import('@/features/compare/MergeModal').then((m) => ({ default: m.MergeModal }))
+);
+const ConfigModal = React.lazy(() =>
+  import('@/features/config/ConfigModal').then((m) => ({ default: m.ConfigModal }))
+);
+
+function renderLazyModal(
+  open: boolean,
+  onClose: () => void,
+  loadingLabel: string,
+  node: React.ReactNode
+) {
+  if (!open) return null;
+  return (
+    <ModalErrorBoundary onClose={onClose}>
+      <React.Suspense fallback={<ModalLoadingFallback label={loadingLabel} />}>
+        {node}
+      </React.Suspense>
+    </ModalErrorBoundary>
+  );
+}
 
 export function App() {
   const {
@@ -52,13 +76,28 @@ export function App() {
           <ScanPanel />
           <ResultsList />
         </ScanControllerProvider>
-        <ComparisonModal
-          open={compareModalOpen}
-          onClose={() => setCompareModalOpen(false, null)}
-          navQueue={navQueue}
-        />
-        <MergeModal open={mergeModalOpen} onClose={() => setMergeModalOpen(false)} />
-        <ConfigModal open={configModalOpen} onClose={() => setConfigModalOpen(false)} />
+        {renderLazyModal(
+          compareModalOpen,
+          () => setCompareModalOpen(false, null),
+          'Loading comparison…',
+          <ComparisonModal
+            open={compareModalOpen}
+            onClose={() => setCompareModalOpen(false, null)}
+            navQueue={navQueue}
+          />
+        )}
+        {renderLazyModal(
+          mergeModalOpen,
+          () => setMergeModalOpen(false),
+          'Loading merge confirmation…',
+          <MergeModal open={mergeModalOpen} onClose={() => setMergeModalOpen(false)} />
+        )}
+        {renderLazyModal(
+          configModalOpen,
+          () => setConfigModalOpen(false),
+          'Loading settings…',
+          <ConfigModal open={configModalOpen} onClose={() => setConfigModalOpen(false)} />
+        )}
         <ConfirmationModal
           open={confirmModalOpen}
           title={confirmTitle}

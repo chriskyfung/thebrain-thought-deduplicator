@@ -31,8 +31,32 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: true,
-      rollupOptions: {
-        plugins: [visualizer({ filename: 'dist/stats.html', open: false })],
+      rolldownOptions: {
+        plugins:
+          process.env.ANALYZE === 'true'
+            ? [visualizer({ filename: 'dist/stats.html', open: false, gzipSize: true })]
+            : [],
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'ui-vendor',
+                test: /node_modules[\\/](?:@radix-ui|@floating-ui|lucide-react|sonner|tailwind-merge|class-variance-authority|clsx)[\\/]/,
+                priority: 15,
+              },
+              {
+                name: 'data-vendor',
+                test: /node_modules[\\/](?:@tanstack|zod|zustand)[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
       },
     },
     resolve: {

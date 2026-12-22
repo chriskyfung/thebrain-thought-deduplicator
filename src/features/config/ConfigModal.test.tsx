@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ConfigModal } from './ConfigModal';
 import { server } from '@/data/mocks/node.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
@@ -68,5 +68,36 @@ describe('ConfigModal', () => {
     });
     expect(onClose).toHaveBeenCalled();
     expect(useConfigStore.getState().config.baseUrl).toBe('http://localhost:9999/api');
+  });
+
+  it('resyncs draft inputs from store when reopened and discards unsaved edits', () => {
+    const { rerender } = render(<ConfigModal open={false} onClose={vi.fn()} />);
+
+    act(() => {
+      useConfigStore.setState({
+        config: { ...defaultConfig, baseUrl: '/api/v2', apiKey: 'secret-token' },
+      });
+    });
+
+    rerender(<ConfigModal open onClose={vi.fn()} />);
+    const baseUrlInput = screen.getByPlaceholderText('/api/v2') as HTMLInputElement;
+    const apiKeyInput = screen.getByPlaceholderText(
+      'Enter Bearer token if required...'
+    ) as HTMLInputElement;
+    expect(baseUrlInput.value).toBe('/api/v2');
+    expect(apiKeyInput.value).toBe('secret-token');
+
+    // Type unsaved edits, close, and reopen — drafts should revert to stored config.
+    fireEvent.change(baseUrlInput, { target: { value: 'http://unsaved.local/api' } });
+    fireEvent.change(apiKeyInput, { target: { value: 'unsaved-key' } });
+    expect(baseUrlInput.value).toBe('http://unsaved.local/api');
+
+    rerender(<ConfigModal open={false} onClose={vi.fn()} />);
+    rerender(<ConfigModal open onClose={vi.fn()} />);
+
+    expect((screen.getByPlaceholderText('/api/v2') as HTMLInputElement).value).toBe('/api/v2');
+    expect(
+      (screen.getByPlaceholderText('Enter Bearer token if required...') as HTMLInputElement).value
+    ).toBe('secret-token');
   });
 });

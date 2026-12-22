@@ -11,6 +11,11 @@ interface ConfigModalProps {
 }
 
 export function ConfigModal({ open, onClose }: ConfigModalProps) {
+  if (!open) return null;
+  return <ConfigModalForm onClose={onClose} />;
+}
+
+function ConfigModalForm({ onClose }: { onClose: () => void }) {
   const { config, setConfig, saveConfig, loadBrains, testApiConnection } = useConfigStore();
   const [baseUrl, setBaseUrl] = React.useState<string>(config.baseUrl);
   const [apiKey, setApiKey] = React.useState<string>(config.apiKey || '');
@@ -48,8 +53,6 @@ export function ConfigModal({ open, onClose }: ConfigModalProps) {
       showNotification('Connection Failed', 'Unable to reach the API endpoint.', 'error');
     }
   };
-
-  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md sm:p-6">
