@@ -256,14 +256,17 @@ describe('ComparisonModal Merge Preview', () => {
 
 describe('ComparisonModal Open & Activate Thought', () => {
   const mockOpenAndNavigate = vi.fn();
+  const mockProbeAppState = vi.fn().mockResolvedValue({ available: true });
 
   beforeEach(() => {
     mockOpenAndNavigate.mockReset();
+    mockProbeAppState.mockResolvedValue({ available: true });
   });
 
   it('calls navQueue.openAndNavigate with correct brainId/thoughtId for side A', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'activated' }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -271,6 +274,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -293,6 +298,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
   it('calls navQueue.openAndNavigate with correct brainId/thoughtId for side B', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'activated' }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -300,6 +306,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideBBtn = btns.find((btn) => btn.getAttribute('class')?.includes('teal-600/20'))!;
@@ -316,6 +324,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
   it('navigates with pair brain ids even when live config brains differ', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'activated' }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     // samplePair carries scan-time brain ids; config is deliberately different.
     useConfigStore.setState({
@@ -332,6 +341,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -352,6 +363,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
         ok: true,
         action: 'already-active',
       }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -359,6 +371,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -377,6 +391,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
   it('shows focused toast when action is focused', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'focused' }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -384,6 +399,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -392,8 +409,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
 
     expect(showNotification).toHaveBeenCalledWith(
       'Thought Focused',
-      'Artificial Intelligence was already active in Brain A.',
-      'success'
+      'Artificial Intelligence is already active in Brain A; switch to that tab to view it.',
+      'info'
     );
 
     unmount();
@@ -402,6 +419,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
   it('shows opened toast when action is opened', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'opened' }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -409,6 +427,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -430,6 +450,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
         ok: false,
         error: 'Navigation failed',
       }),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -437,6 +458,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
@@ -455,6 +478,7 @@ describe('ComparisonModal Open & Activate Thought', () => {
   it('shows error toast when navQueue.openAndNavigate rejects', async () => {
     const mockNavQueue = {
       openAndNavigate: mockOpenAndNavigate.mockRejectedValue(new Error('Navigation failed')),
+      probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
     useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -462,6 +486,8 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
+    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
       const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;

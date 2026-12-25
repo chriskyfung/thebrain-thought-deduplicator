@@ -99,12 +99,44 @@ export function ComparisonModal({
     [rawPairs, activePairId]
   );
 
+  // Whether the TheBrain Local API /app/state endpoint is reachable. Open &
+  // Activate is disabled while probing and whenever the endpoint is unreachable
+  // (network down, wrong API key, or Cloud API which does not expose /app/*).
+  const [probeStatus, setProbeStatus] = React.useState<'checking' | 'available' | 'unavailable'>(
+    'checking'
+  );
+  // Which side's navigation is in flight; both buttons disable while pending.
+  const [pendingSide, setPendingSide] = React.useState<'A' | 'B' | null>(null);
+
+  const runProbe = React.useCallback(async () => {
+    if (!navQueue) {
+      return 'unavailable';
+    }
+    const result = await navQueue.probeAppState();
+    return result.available ? 'available' : 'unavailable';
+  }, [navQueue]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    runProbe()
+      .then((status) => {
+        if (!cancelled) setProbeStatus(status);
+      })
+      .catch(() => {
+        if (!cancelled) setProbeStatus('unavailable');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navQueue, runProbe]);
+
   const handleOpenThought = async (side: 'A' | 'B') => {
     if (!pair || !navQueue) return;
     // Navigate with the brain ids captured at scan time, not live config, so
     // reconfiguring brains after a scan cannot send a thought to the wrong brain.
     const brainId = side === 'A' ? pair.brainAId : pair.brainBId;
     const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
+    setPendingSide(side);
     try {
       const result = await navQueue.openAndNavigate(brainId, thoughtId);
       if (!result.ok) {
@@ -115,8 +147,11 @@ export function ComparisonModal({
         );
         return;
       }
-      // Contextual toasts per legacy behavior
+      // Contextual toasts per legacy behavior. TheBrain has no background-only
+      // activation, so activating another brain briefly moves the foreground tab;
+      // we restore it when possible (foregroundRestored).
       const sideLabel = side === 'A' ? 'Brain A' : 'Brain B';
+      const restored = result.foregroundRestored ? ' — you are back on your original tab' : '';
       switch (result.action) {
         case 'already-active':
           showNotification(
@@ -128,21 +163,21 @@ export function ComparisonModal({
         case 'focused':
           showNotification(
             'Thought Focused',
-            `${pair.name} was already active in ${sideLabel}.`,
-            'success'
+            `${pair.name} is already active in ${sideLabel}; switch to that tab to view it.${restored}`,
+            'info'
           );
           break;
         case 'activated':
           showNotification(
             'Thought Activated',
-            `Navigated to ${pair.name} in ${sideLabel}.`,
+            `Navigated to ${pair.name} in ${sideLabel}.${restored}`,
             'success'
           );
           break;
         case 'opened':
           showNotification(
             'Brain Opened',
-            `${pair.name} opened in ${sideLabel} and activated.`,
+            `${pair.name} opened in ${sideLabel} and activated.${restored}`,
             'success'
           );
           break;
@@ -159,6 +194,8 @@ export function ComparisonModal({
         `Could not activate thought: ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
+    } finally {
+      setPendingSide(null);
     }
   };
 
@@ -256,6 +293,16 @@ export function ComparisonModal({
           </div>
         </div>
 
+        {probeStatus === 'unavailable' && (
+          <div className="mb-4 flex items-center gap-2 rounded-md border border-rose-500/30 bg-rose-900/40 px-3 py-2 text-xs text-rose-300">
+            <span>Open &amp; Activate unavailable</span>
+            <span>— needs the TheBrain Local API (`/app/state` unreachable).</span>
+            <button onClick={runProbe} className="underline underline-offset-4 hover:text-rose-200">
+              Retry
+            </button>
+          </div>
+        )}
+
         <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto bg-slate-950/50 p-6 md:grid-cols-2">
           <div className="flex flex-col space-y-4 rounded-xl border border-indigo-500/30 bg-slate-900/80 p-5 text-left">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -268,10 +315,12 @@ export function ComparisonModal({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleOpenThought('A')}
+                  disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
+                  aria-busy={pendingSide === 'A'}
                   className="flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30"
                   title="Open Brain & Activate Thought in TheBrain App"
                 >
-                  Open & Activate
+                  {pendingSide === 'A' ? 'Opening…' : 'Open & Activate'}
                 </button>
                 <Button
                   onClick={() => deleteThought(pair, 'A', { onSuccess: onClose })}
@@ -359,10 +408,12 @@ export function ComparisonModal({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleOpenThought('B')}
+                  disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
+                  aria-busy={pendingSide === 'B'}
                   className="flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30"
                   title="Open Brain & Activate Thought in TheBrain App"
                 >
-                  Open & Activate
+                  {pendingSide === 'B' ? 'Opening…' : 'Open & Activate'}
                 </button>
                 <Button
                   onClick={() => deleteThought(pair, 'B', { onSuccess: onClose })}
