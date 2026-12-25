@@ -492,4 +492,110 @@ describe('NavigationQueue', () => {
     expect(activateThought).toHaveBeenCalledTimes(1);
     expect(activateThought).toHaveBeenCalledWith('brainB', 'thoughtB');
   });
+
+  it('coalesces concurrent identical clicks into one execution', async () => {
+    const getAppState = vi
+      .fn()
+      .mockResolvedValue(stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]));
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
+
+    const [r1, r2] = await Promise.all([
+      q.openAndNavigate('brainA', 'thoughtA'),
+      q.openAndNavigate('brainA', 'thoughtA'),
+    ]);
+
+    // Both callers observe the same result (shared promise).
+    expect(r1).toBe(r2);
+    expect(r1.ok).toBe(true);
+    expect(openBrain).not.toHaveBeenCalled();
+    // One execution: initial activation + one retry after the poll timeout.
+    expect(activateThought).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-executes after a previous identical navigation settles', async () => {
+    const getAppState = vi
+      .fn()
+      .mockResolvedValue(stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]));
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue(
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
+      fastOptions()
+    );
+
+    await q.openAndNavigate('brainA', 'thoughtA');
+    // Let the in-flight entry settle and be removed from the map.
+    await new Promise((r) => setTimeout(r, 0));
+    await q.openAndNavigate('brainA', 'thoughtA');
+
+    // Two executions × (initial activation + retry).
+    expect(activateThought).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not coalesce different brain/thought targets', async () => {
+    // No foreground snapshot so foreground-restore adds no extra activate calls.
+    const getAppState = vi
+      .fn()
+      .mockResolvedValue(
+        stateWithTabs(null, null, [tab('brainA', 'old-thought'), tab('brainB', 'old-thought-b')])
+      );
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue(
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
+      fastOptions()
+    );
+
+    const [r1, r2] = await Promise.all([
+      q.openAndNavigate('brainA', 'thoughtA'),
+      q.openAndNavigate('brainB', 'thoughtB'),
+    ]);
+
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
+    // Two separate executions × (initial activation + retry).
+    expect(activateThought).toHaveBeenCalledTimes(4);
+  });
+
+  describe('probeAppState', () => {
+    it('reports available when /app/state reads successfully', async () => {
+      const { getAppState } = makeEndpoints({
+        getAppState: vi
+          .fn()
+          .mockResolvedValue(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])),
+      });
+      const q = buildQueue({ getAppState, openBrain: vi.fn(), activateThought: vi.fn() });
+      expect(await q.probeAppState()).toEqual({ available: true });
+    });
+
+    it('reports available when tabs is null (payload is still readable)', async () => {
+      const { getAppState } = makeEndpoints({
+        getAppState: vi.fn().mockResolvedValue({
+          currentBrainId: 'brainA',
+          activeThoughtId: 'thoughtA',
+          tabs: null,
+        }),
+      });
+      const q = buildQueue({ getAppState, openBrain: vi.fn(), activateThought: vi.fn() });
+      expect(await q.probeAppState()).toEqual({ available: true });
+    });
+
+    it('reports unavailable when getAppState throws', async () => {
+      const { getAppState } = makeEndpoints({
+        getAppState: vi.fn().mockRejectedValue(new Error('state down')),
+      });
+      const q = buildQueue({ getAppState, openBrain: vi.fn(), activateThought: vi.fn() });
+      const res = await q.probeAppState();
+      expect(res.available).toBe(false);
+      if (!res.available) expect(res.error).toContain('state down');
+    });
+
+    it('reports unavailable when tabs payload is malformed', async () => {
+      const { getAppState } = makeEndpoints({
+        getAppState: vi.fn().mockResolvedValue({ tabs: 'not-an-array' }),
+      });
+      const q = buildQueue({ getAppState, openBrain: vi.fn(), activateThought: vi.fn() });
+      expect((await q.probeAppState()).available).toBe(false);
+    });
+  });
 });

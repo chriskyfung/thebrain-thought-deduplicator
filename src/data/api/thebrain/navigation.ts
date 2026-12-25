@@ -32,6 +32,15 @@ function idsEqual(a: string | null | undefined, b: string | null | undefined): b
   return na !== null && na === nb;
 }
 
+function normalizeId(id: string | null | undefined): string {
+  return String(id ?? '')
+    .trim()
+    .toLowerCase();
+}
+
+/** Outcome of probing whether /app/state is currently readable. */
+export type ProbeResult = { available: true } | { available: false; error: string };
+
 function isUsableTab(tab: unknown): tab is AppStateTabResponse {
   return (
     typeof tab === 'object' &&
@@ -77,6 +86,9 @@ export class NavigationQueue {
   // result promise so a rejected caller can never wedge the queue for later
   // callers.
   private tail: Promise<void> = Promise.resolve();
+  // In-flight navigations keyed by normalized brainId/thoughtId so concurrent
+  // identical clicks share one execution instead of queueing duplicates.
+  private readonly inflight = new Map<string, Promise<NavigationResult>>();
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly pollIntervalMs: number;
   private readonly tabReadyTimeoutMs: number;
@@ -99,6 +111,13 @@ export class NavigationQueue {
   }
 
   async openAndNavigate(brainId: string, thoughtId: string): Promise<NavigationResult> {
+    const key = `${normalizeId(brainId)}|${normalizeId(thoughtId)}`;
+
+    // Coalesce concurrent identical clicks: share one execution instead of
+    // queueing duplicate navigations that could open duplicate tabs.
+    const existing = this.inflight.get(key);
+    if (existing) return existing;
+
     const next = this.tail.then(() => this._executeOpenAndNavigate(brainId, thoughtId));
 
     // Always absorb rejection on the stored tail so the next click runs even if
@@ -108,7 +127,28 @@ export class NavigationQueue {
       () => undefined
     );
 
-    return next;
+    const settled = next.finally(() => this.inflight.delete(key));
+    this.inflight.set(key, settled);
+    return settled;
+  }
+
+  /**
+   * Probe whether /app/state is readable right now (single direct read, not
+   * queued). Used by the UI to enable/disable Open & Activate before the user
+   * clicks. A `tabs: null` payload counts as readable.
+   */
+  async probeAppState(): Promise<ProbeResult> {
+    try {
+      const raw = await this.endpoints.getAppState();
+      const parsed = parseAppState(raw);
+      if (parsed === null) {
+        return { available: false, error: 'TheBrain tab state (/app/state) is not readable.' };
+      }
+      return { available: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { available: false, error: message };
+    }
   }
 
   /**
