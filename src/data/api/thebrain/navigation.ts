@@ -283,6 +283,8 @@ export class NavigationQueue {
     brainId: string,
     thoughtId: string
   ): Promise<NavigationResult> {
+    let snapshot: ParsedAppState | null = null;
+
     try {
       // Read /app/state once up front. If we cannot read it we fail closed: we
       // never openBrain on a guess, which is the duplicate-tab source this fix
@@ -298,7 +300,7 @@ export class NavigationQueue {
 
       // Snapshot the foreground before we touch anything, so we can put the user
       // back where they started (Option B: never permanently steal the active tab).
-      const snapshot = state;
+      snapshot = state;
 
       // 1. The thought is already the active foreground thought — nothing to do.
       if (
@@ -369,6 +371,7 @@ export class NavigationQueue {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.error('openBrain failed:', err);
+        if (snapshot) await this._restoreForeground(snapshot, brainId);
         return { ok: false, error: `Could not open brain in TheBrain app: ${message}` };
       }
 
@@ -403,6 +406,7 @@ export class NavigationQueue {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error('Navigation queue execution error:', err);
+      if (snapshot) await this._restoreForeground(snapshot, brainId);
       return { ok: false, error: message };
     }
   }

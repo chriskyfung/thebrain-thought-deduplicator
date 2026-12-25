@@ -652,6 +652,48 @@ describe('NavigationQueue', () => {
     expect(restoreCalls.length).toBe(1);
   });
 
+  it('activation throw after foreground switch still attempts best-effort restore', async () => {
+    // snapshot: brainA/seed-thought; target: brainB (activateThought throws,
+    // simulating a 400/404/network error after the foreground switched).
+    let phase = 0;
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1)
+        return Promise.resolve(
+          stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
+        ); // snapshot
+      if (phase === 2)
+        return Promise.resolve(
+          stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
+        ); // existingTab
+      if (phase === 3)
+        return Promise.resolve(
+          stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
+        ); // restore check: foreground on target
+      return Promise.resolve(
+        stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
+      ); // restore poll success
+    });
+    const activateThought = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('activate failed');
+      }) // initial activation throws
+      .mockResolvedValue(undefined); // restore succeeds
+    const q = buildQueue(
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
+      fastOptions()
+    );
+    const result = await q.openAndNavigate('brainB', 'thoughtB');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe('activate failed');
+    // Restore was attempted: activateThought called on snapshot brain/thought.
+    const restoreCalls = activateThought.mock.calls.filter(
+      ([b, t]) => b === 'brainA' && t === 'seed-thought'
+    );
+    expect(restoreCalls.length).toBe(1);
+  });
+
   it('restore attempted but fails → foregroundRestored: false', async () => {
     // Activation verifies, but restore poll never sees foreground back on seed-thought.
     let phase = 0;
