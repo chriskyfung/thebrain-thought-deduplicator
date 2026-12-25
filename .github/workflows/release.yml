@@ -59,29 +59,35 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          PKG_NAME=$(node -p "require('./package.json').name")
           if [ "$EVENT_NAME" = "pull_request" ]; then
             TAG="pr-${PR_NUMBER}-${RUN_ID}"
           else
             TAG="$REF_NAME"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "artifact=thebrain-thought-deduplicator-${TAG}.zip" >> "$GITHUB_OUTPUT"
+          echo "artifact=${PKG_NAME}-${TAG}.zip" >> "$GITHUB_OUTPUT"
 
       - name: Package web distribution
         env:
           ARTIFACT: ${{ steps.release.outputs.artifact }}
         run: |
           set -euo pipefail
+          test -f dist/index.html
           (cd dist && zip -r -q "../${ARTIFACT}" .)
-          unzip -t "${ARTIFACT}" > /dev/null
+          unzip -tq "${ARTIFACT}"
           test -s "${ARTIFACT}"
           ls -lh "${ARTIFACT}"
 
       - name: Create GitHub Release
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           draft: ${{ github.event_name == 'pull_request' }}
           prerelease: ${{ github.event_name == 'pull_request' }}
           generate_release_notes: true
