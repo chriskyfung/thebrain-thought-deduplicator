@@ -112,8 +112,12 @@ export function ComparisonModal({
     if (!navQueue) {
       return 'unavailable';
     }
-    const result = await navQueue.probeAppState();
-    return result.available ? 'available' : 'unavailable';
+    try {
+      const result = await navQueue.probeAppState();
+      return result.available ? 'available' : 'unavailable';
+    } catch {
+      return 'unavailable';
+    }
   }, [navQueue]);
 
   React.useEffect(() => {
@@ -151,7 +155,12 @@ export function ComparisonModal({
       // activation, so activating another brain briefly moves the foreground tab;
       // we restore it when possible (foregroundRestored).
       const sideLabel = side === 'A' ? 'Brain A' : 'Brain B';
-      const restored = result.foregroundRestored ? ' — you are back on your original tab' : '';
+      const restored =
+        result.foregroundRestored === true
+          ? ' — you are back on your original tab'
+          : result.foregroundRestored === false
+            ? ' — your previous tab could not be restored'
+            : '';
       switch (result.action) {
         case 'already-active':
           showNotification(
@@ -320,7 +329,7 @@ export function ComparisonModal({
                   onClick={() => handleOpenThought('A')}
                   disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
                   aria-busy={pendingSide === 'A'}
-                  className="flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30"
+                  className="flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30 disabled:cursor-not-allowed disabled:opacity-50"
                   title="Open Brain & Activate Thought in TheBrain App"
                 >
                   {pendingSide === 'A' ? 'Opening…' : 'Open & Activate'}
@@ -413,7 +422,7 @@ export function ComparisonModal({
                   onClick={() => handleOpenThought('B')}
                   disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
                   aria-busy={pendingSide === 'B'}
-                  className="flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30"
+                  className="flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30 disabled:cursor-not-allowed disabled:opacity-50"
                   title="Open Brain & Activate Thought in TheBrain App"
                 >
                   {pendingSide === 'B' ? 'Opening…' : 'Open & Activate'}

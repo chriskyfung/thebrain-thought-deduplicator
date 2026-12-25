@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import '@testing-library/jest-dom';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { ComparisonModal } from './ComparisonModal';
 import { useScanStore } from '@/state/scanStore';
@@ -7,6 +8,16 @@ import { useConfigStore } from '@/state/configStore';
 import { showNotification } from '@/lib/toast';
 import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/pair.js';
 import type { NavigationQueue } from '@/data/api/thebrain/navigation.js';
+
+function deferred() {
+  let resolve!: (value: unknown) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<unknown>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 const samplePair: DuplicatePair = {
   id: 'pair-1',
@@ -475,9 +486,10 @@ describe('ComparisonModal Open & Activate Thought', () => {
     unmount();
   });
 
-  it('shows error toast when navQueue.openAndNavigate rejects', async () => {
+  it('disables both Open & Activate buttons and shows banner when /app/state is unreachable', async () => {
+    mockProbeAppState.mockResolvedValue({ available: false });
     const mockNavQueue = {
-      openAndNavigate: mockOpenAndNavigate.mockRejectedValue(new Error('Navigation failed')),
+      openAndNavigate: mockOpenAndNavigate,
       probeAppState: mockProbeAppState,
     } as unknown as NavigationQueue;
     useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
@@ -486,7 +498,92 @@ describe('ComparisonModal Open & Activate Thought', () => {
       <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
     );
 
-    // Flush the async /app/state probe so Open & Activate buttons are enabled.
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      expect(btns).toHaveLength(2);
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText(/Open & Activate unavailable/)).toBeDefined();
+    });
+
+    // Retry when the endpoint recovers re-enables the buttons.
+    act(() => {
+      mockProbeAppState.mockResolvedValue({ available: true });
+    });
+    const retryBtn = screen.getByRole('button', { name: /Retry/ });
+    await act(async () => {
+      fireEvent.click(retryBtn);
+    });
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(false);
+      expect(screen.queryByText(/Open & Activate unavailable/)).toBeNull();
+      expect(mockOpenAndNavigate).not.toHaveBeenCalled();
+    });
+
+    unmount();
+  });
+
+  it('disables both Open & Activate buttons while probe is pending', async () => {
+    let release!: () => void;
+    const probe = new Promise<{ available: boolean }>((res) => {
+      release = () => res({ available: true });
+    });
+    mockProbeAppState.mockImplementation(() => probe);
+    const mockNavQueue = {
+      openAndNavigate: mockOpenAndNavigate,
+      probeAppState: mockProbeAppState,
+    } as unknown as NavigationQueue;
+    useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
+    useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
+    const { unmount } = render(
+      <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
+    );
+
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    release!();
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    unmount();
+  });
+
+  it('disables both Open & Activate buttons when no navQueue is provided', async () => {
+    useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
+    useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
+    const { unmount } = render(<ComparisonModal open={true} onClose={() => {}} />);
+
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    unmount();
+  });
+
+  it('disables both Open & Activate buttons while a navigation is pending', async () => {
+    const gate = deferred();
+    const openAndNavigate = vi.fn().mockImplementation(() => gate.promise);
+    const mockNavQueue = {
+      openAndNavigate,
+      probeAppState: mockProbeAppState,
+    } as unknown as NavigationQueue;
+    useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
+    useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
+    const { unmount } = render(
+      <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
+    );
+
     await act(async () => {});
     await act(async () => {
       const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
@@ -494,11 +591,19 @@ describe('ComparisonModal Open & Activate Thought', () => {
       fireEvent.click(sideABtn);
     });
 
-    expect(showNotification).toHaveBeenCalledWith(
-      'Navigation Error',
-      'Could not activate thought: Navigation failed',
-      'error'
-    );
+    // While navigation is in flight, both buttons are disabled.
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    gate.resolve({ ok: true, action: 'activated' });
+    await act(async () => {});
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      for (const btn of btns) expect((btn as HTMLButtonElement).disabled).toBe(false);
+    });
 
     unmount();
   });
