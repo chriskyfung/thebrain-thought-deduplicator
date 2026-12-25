@@ -297,7 +297,10 @@ export function ComparisonModal({
           <div className="mb-4 flex items-center gap-2 rounded-md border border-rose-500/30 bg-rose-900/40 px-3 py-2 text-xs text-rose-300">
             <span>Open &amp; Activate unavailable</span>
             <span>— needs the TheBrain Local API (`/app/state` unreachable).</span>
-            <button onClick={runProbe} className="underline underline-offset-4 hover:text-rose-200">
+            <button
+              onClick={() => void runProbe().then(setProbeStatus)}
+              className="underline underline-offset-4 hover:text-rose-200"
+            >
               Retry
             </button>
           </div>

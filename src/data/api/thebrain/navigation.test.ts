@@ -82,6 +82,26 @@ function tab(brainId: string, activeThoughtId: string | null, isActive = true) {
   return { brainId, isActive, activeThoughtId };
 }
 
+/**
+ * Build stateful mocks where getAppState returns `before` until activateThought
+ * is called, then returns `after`. Mirrors the real server: activation only
+ * takes effect after the activateThought POST.
+ */
+function makeActivationMocks(
+  before: ReturnType<typeof stateWithTabs>,
+  after: ReturnType<typeof stateWithTabs>
+) {
+  let activated = false;
+  const getAppState = vi
+    .fn()
+    .mockImplementation(() => (activated ? Promise.resolve(after) : Promise.resolve(before)));
+  const activateThought = vi.fn().mockImplementation(() => {
+    activated = true;
+    return Promise.resolve(undefined);
+  });
+  return { getAppState, activateThought, activated: () => activated };
+}
+
 describe('NavigationQueue', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -174,26 +194,11 @@ describe('NavigationQueue', () => {
   });
 
   it('activates when existing tab has a different thought active', async () => {
-    const { getAppState, activateThought } = makeEndpoints({
-      getAppState: vi
-        .fn()
-        // 1 snapshot: existing tab brainA/old-thought
-        .mockResolvedValueOnce(
-          stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])
-        )
-        // 2 _findTab: same existing tab (different thought) -> activate path
-        .mockResolvedValueOnce(
-          stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])
-        )
-        // 3 activation poll: target thought now active
-        .mockResolvedValue(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])),
-    });
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const after = stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')]);
+    const { getAppState, activateThought } = makeActivationMocks(before, after);
     const q = buildQueue(
-      {
-        getAppState,
-        openBrain: vi.fn().mockResolvedValue(undefined),
-        activateThought,
-      },
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
       fastOptions()
     );
     const result = await q.openAndNavigate('brainA', 'thoughtA');
@@ -201,29 +206,40 @@ describe('NavigationQueue', () => {
     if (result.ok) expect(result.action).toBe('activated');
     expect(activateThought).toHaveBeenCalledTimes(1);
     expect(activateThought).toHaveBeenLastCalledWith('brainA', 'thoughtA');
+    // Same brain — foreground already on target brain — no restore needed.
+    expect(result.ok && result.foregroundRestored).toBeUndefined();
   });
 
   it('activated branch retries activation once when target thought does not become active', async () => {
-    const { getAppState, activateThought } = makeEndpoints({
-      getAppState: vi
-        .fn()
-        // 1 snapshot: existing tab brainA/old-thought
-        .mockResolvedValueOnce(
-          stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])
-        )
-        // 2 _findTab: same existing tab -> activate path
-        .mockResolvedValueOnce(
-          stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])
-        )
-        // 3+ activation polls: still old-thought (never becomes ready) -> retry
-        .mockResolvedValue(stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])),
+    // getAppState never switches to thoughtA — activation never verifies → ok:false.
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const getAppState = vi.fn().mockResolvedValue(before);
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue(
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
+      fastOptions()
+    );
+    const result = await q.openAndNavigate('brainA', 'thoughtA');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('not activated');
+    expect(activateThought).toHaveBeenCalledTimes(2); // initial + retry
+  });
+
+  it('retries activation and succeeds on the retry', async () => {
+    // After activateThought #1, getAppState still returns old-thought → retry.
+    // After activateThought #2, getAppState returns thoughtA → verified.
+    let activateCount = 0;
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const after = stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')]);
+    const getAppState = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(activateCount >= 2 ? after : before));
+    const activateThought = vi.fn().mockImplementation(() => {
+      activateCount++;
+      return Promise.resolve(undefined);
     });
     const q = buildQueue(
-      {
-        getAppState,
-        openBrain: vi.fn().mockResolvedValue(undefined),
-        activateThought,
-      },
+      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
       fastOptions()
     );
     const result = await q.openAndNavigate('brainA', 'thoughtA');
@@ -233,22 +249,23 @@ describe('NavigationQueue', () => {
   });
 
   it('opens the brain when no tab matches, activates once the tab appears', async () => {
-    const { getAppState, openBrain, activateThought } = makeEndpoints({
-      getAppState: vi
-        .fn()
-        // 1 snapshot: no tabs
-        .mockResolvedValueOnce({ tabs: [] })
-        // 2 pre-open re-check: still no tabs
-        .mockResolvedValueOnce({ tabs: [] })
-        // openBrain succeeds (no body)
-        .mockResolvedValue(undefined)
-        // 3-5 tab-ready polls: still nothing
-        .mockResolvedValueOnce({ tabs: [] })
-        .mockResolvedValueOnce({ tabs: [] })
-        // 6 tab-ready poll: tab exists
-        .mockResolvedValueOnce(stateWithTabs('brainA', null, [tab('brainA', null, true)]))
-        // 7 activation poll: matched
-        .mockResolvedValue(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])),
+    let tabAppeared = false;
+    let activated = false;
+    const noTabs = { tabs: [] };
+    const withTab = stateWithTabs('brainA', null, [tab('brainA', null, true)]);
+    const withThought = stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')]);
+    const getAppState = vi.fn().mockImplementation(() => {
+      if (!tabAppeared) return Promise.resolve(noTabs);
+      if (!activated) return Promise.resolve(withTab);
+      return Promise.resolve(withThought);
+    });
+    const openBrain = vi.fn().mockImplementation(() => {
+      tabAppeared = true;
+      return Promise.resolve(undefined);
+    });
+    const activateThought = vi.fn().mockImplementation(() => {
+      activated = true;
+      return Promise.resolve(undefined);
     });
     const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
     const result = await q.openAndNavigate('brainA', 'thoughtA');
@@ -288,14 +305,26 @@ describe('NavigationQueue', () => {
     expect(activateThought).not.toHaveBeenCalled();
   });
 
+  it('activation failure (never verified) surfaces as ok:false', async () => {
+    // activateThought is called but getAppState never switches to thoughtA.
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const getAppState = vi.fn().mockResolvedValue(before);
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
+    const result = await q.openAndNavigate('brainA', 'thoughtA');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('not activated');
+    expect(activateThought).toHaveBeenCalledTimes(2); // initial + retry
+    expect(openBrain).not.toHaveBeenCalled();
+  });
+
   it('pre-open re-check catches an externally opened tab and skips openBrain', async () => {
     const { getAppState, openBrain, activateThought } = makeEndpoints({
       getAppState: vi
         .fn()
-        // 1 snapshot: no tabs
-        .mockResolvedValueOnce({ tabs: [] })
-        // 2 pre-open re-check: tab now exists externally with the thought active
-        .mockResolvedValueOnce(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])),
+        .mockResolvedValueOnce({ tabs: [] }) // snapshot: no tabs
+        .mockResolvedValueOnce(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])), // pre-open re-check: tab exists externally with thought active
     });
     const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
     const result = await q.openAndNavigate('brainA', 'thoughtA');
@@ -327,10 +356,9 @@ describe('NavigationQueue', () => {
 
     expect(r1.ok).toBe(false);
     if (!r1.ok) expect(r1.error).toBe('API down');
-    expect(r2.ok).toBe(true);
-    if (r2.ok) expect(r2.action).toBe('activated');
-    // first: 1 rejecting activate; second: 1 initial + 1 retry after poll timeout
-    expect(activateThought).toHaveBeenCalledTimes(3);
+    expect(r2.ok).toBe(false); // second also fails: old-thought never verifies
+    if (!r2.ok) expect(r2.error).toContain('not activated');
+    expect(activateThought).toHaveBeenCalledTimes(3); // 1 rejecting + 2 for second call
     expect(openBrain).not.toHaveBeenCalled();
   });
 
@@ -422,24 +450,29 @@ describe('NavigationQueue', () => {
   });
 
   it('foreground restore: activation switches foreground, then restore puts user back', async () => {
-    const { getAppState, activateThought } = makeEndpoints({
-      getAppState: vi
-        .fn()
-        // 1 snapshot: foreground brainA/seed-thought
-        .mockResolvedValueOnce(
+    // Phases: snapshot=brainA/seed-thought, existingTab=brainB/old-thought-b,
+    // activation poll=brainB/thoughtB, restore check=brainB/thoughtB (still on target),
+    // restore poll=brainA/seed-thought (after restore activate).
+    let phase = 0;
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1)
+        return Promise.resolve(
           stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
-        )
-        // 2 _findTab brainB: existing tab with a DIFFERENT thought -> activate path
-        .mockResolvedValueOnce(
+        ); // snapshot
+      if (phase === 2)
+        return Promise.resolve(
           stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
-        )
-        // 3 activation poll: target thought now active in brainB tab
-        .mockResolvedValueOnce(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')]))
-        // 4 restore poll: foreground back to brainA/seed-thought
-        .mockResolvedValue(
-          stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
-        ),
+        ); // existingTab
+      if (phase === 3)
+        return Promise.resolve(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')])); // activation poll
+      if (phase === 4)
+        return Promise.resolve(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')])); // restore check (still on target)
+      return Promise.resolve(
+        stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
+      ); // restore poll success
     });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
     const q = buildQueue(
       {
         getAppState,
@@ -461,19 +494,54 @@ describe('NavigationQueue', () => {
     expect(restoreCalls.length).toBe(1);
   });
 
-  it('foreground restore is skipped when snapshot has no active thought', async () => {
-    const { getAppState, activateThought } = makeEndpoints({
-      getAppState: vi
-        .fn()
-        // 1 snapshot: foreground brainA, no active thought
-        .mockResolvedValueOnce(stateWithTabs('brainA', null, [tab('brainA', null)]))
-        // 2 _findTab brainB: existing tab with a different thought -> activate path
-        .mockResolvedValueOnce(
-          stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
-        )
-        // 3 activation poll: target thought now active
-        .mockResolvedValue(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')])),
+  it('foreground restore is skipped when snapshot and target are same brain', async () => {
+    // snapshot: brainA/seed-thought, target: brainA/thoughtA — same brain, no restore needed
+    let phase = 0;
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1)
+        return Promise.resolve(
+          stateWithTabs('brainA', 'seed-thought', [tab('brainA', 'seed-thought')])
+        ); // snapshot
+      if (phase === 2)
+        return Promise.resolve(
+          stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')])
+        ); // existingTab
+      return Promise.resolve(stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')])); // activation poll (default)
     });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue(
+      {
+        getAppState,
+        openBrain: vi.fn().mockResolvedValue(undefined),
+        activateThought,
+      },
+      fastOptions()
+    );
+    const result = await q.openAndNavigate('brainA', 'thoughtA');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.action).toBe('activated');
+      expect(result.foregroundRestored).toBeUndefined();
+    }
+    // Only the target activation call; no restore call (same brain).
+    expect(activateThought).toHaveBeenCalledTimes(1);
+    expect(activateThought).toHaveBeenCalledWith('brainA', 'thoughtA');
+  });
+
+  it('foreground restore is skipped when snapshot has no active thought', async () => {
+    // snapshot: foreground brainA, no active thought
+    let phase = 0;
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1) return Promise.resolve(stateWithTabs('brainA', null, [tab('brainA', null)])); // snapshot
+      if (phase === 2)
+        return Promise.resolve(
+          stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
+        ); // existingTab
+      return Promise.resolve(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')])); // activation poll (default)
+    });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
     const q = buildQueue(
       {
         getAppState,
@@ -494,11 +562,10 @@ describe('NavigationQueue', () => {
   });
 
   it('coalesces concurrent identical clicks into one execution', async () => {
-    const getAppState = vi
-      .fn()
-      .mockResolvedValue(stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]));
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const after = stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')]);
+    const { getAppState, activateThought } = makeActivationMocks(before, after);
     const openBrain = vi.fn().mockResolvedValue(undefined);
-    const activateThought = vi.fn().mockResolvedValue(undefined);
     const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
 
     const [r1, r2] = await Promise.all([
@@ -510,27 +577,25 @@ describe('NavigationQueue', () => {
     expect(r1).toBe(r2);
     expect(r1.ok).toBe(true);
     expect(openBrain).not.toHaveBeenCalled();
-    // One execution: initial activation + one retry after the poll timeout.
-    expect(activateThought).toHaveBeenCalledTimes(2);
+    // One execution: initial activation only (verified on first poll).
+    expect(activateThought).toHaveBeenCalledTimes(1);
   });
 
   it('re-executes after a previous identical navigation settles', async () => {
-    const getAppState = vi
-      .fn()
-      .mockResolvedValue(stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]));
-    const activateThought = vi.fn().mockResolvedValue(undefined);
-    const q = buildQueue(
-      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
-      fastOptions()
-    );
+    const before = stateWithTabs('brainA', 'old-thought', [tab('brainA', 'old-thought')]);
+    const after = stateWithTabs('brainA', 'thoughtA', [tab('brainA', 'thoughtA')]);
+    const { getAppState, activateThought } = makeActivationMocks(before, after);
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
 
     await q.openAndNavigate('brainA', 'thoughtA');
     // Let the in-flight entry settle and be removed from the map.
     await new Promise((r) => setTimeout(r, 0));
     await q.openAndNavigate('brainA', 'thoughtA');
 
-    // Two executions × (initial activation + retry).
-    expect(activateThought).toHaveBeenCalledTimes(4);
+    // First call activates; second call short-circuits at already-active
+    // (foreground is already on brainA/thoughtA) — no second activate call.
+    expect(activateThought).toHaveBeenCalledTimes(1);
   });
 
   it('does not coalesce different brain/thought targets', async () => {
@@ -541,19 +606,17 @@ describe('NavigationQueue', () => {
         stateWithTabs(null, null, [tab('brainA', 'old-thought'), tab('brainB', 'old-thought-b')])
       );
     const activateThought = vi.fn().mockResolvedValue(undefined);
-    const q = buildQueue(
-      { getAppState, openBrain: vi.fn().mockResolvedValue(undefined), activateThought },
-      fastOptions()
-    );
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
 
     const [r1, r2] = await Promise.all([
       q.openAndNavigate('brainA', 'thoughtA'),
       q.openAndNavigate('brainB', 'thoughtB'),
     ]);
 
-    expect(r1.ok).toBe(true);
-    expect(r2.ok).toBe(true);
-    // Two separate executions × (initial activation + retry).
+    expect(r1.ok).toBe(false); // old-thought never verifies → ok:false
+    expect(r2.ok).toBe(false);
+    // Two separate executions × 2 activations each (initial + retry, both fail verification).
     expect(activateThought).toHaveBeenCalledTimes(4);
   });
 
