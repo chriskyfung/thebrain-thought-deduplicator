@@ -1,23 +1,87 @@
 import type { TheBrainEndpoints } from './endpoints.js';
-import type { AppStateResponse } from './client.js';
+import type { AppStateResponse, AppStateTabResponse } from './client.js';
 
 export type NavigationResult =
-  | { ok: true; action: 'already-active' | 'focused' | 'activated' | 'opened' }
+  | {
+      ok: true;
+      action: 'already-active' | 'focused' | 'activated' | 'opened';
+      foregroundRestored?: boolean;
+    }
   | { ok: false; error: string };
+
+interface ParsedAppState {
+  tabs: AppStateTabResponse[];
+  currentBrainId: string | null;
+  activeThoughtId: string | null;
+}
 
 interface NavigationQueueOptions {
   sleep?: (ms: number) => Promise<void>;
-  verifyDelayMs?: number;
-  retryDelayMs?: number;
+  pollIntervalMs?: number;
+  tabReadyTimeoutMs?: number;
+  activationTimeoutMs?: number;
+  stateReadAttempts?: number;
 }
+
+/** Normalize brain/thought ids before comparing (UUIDs can differ by case/whitespace). */
+function idsEqual(a: string | null | undefined, b: string | null | undefined): boolean {
+  const normalize = (v: string | null | undefined): string | null =>
+    v == null ? null : String(v).trim().toLowerCase();
+  const na = normalize(a);
+  const nb = normalize(b);
+  return na !== null && na === nb;
+}
+
+function isUsableTab(tab: unknown): tab is AppStateTabResponse {
+  return (
+    typeof tab === 'object' &&
+    tab !== null &&
+    typeof (tab as Record<string, unknown>)['brainId'] === 'string'
+  );
+}
+
+/**
+ * Build a successful navigation result, recording foreground restoration only
+ * when it actually happened (omitted otherwise so callers can assert on it).
+ */
+function navigationResult(
+  action: 'focused' | 'activated' | 'opened',
+  foregroundRestored: boolean
+): NavigationResult {
+  return foregroundRestored ? { ok: true, action, foregroundRestored: true } : { ok: true, action };
+}
+
+/**
+ * Parse /app/state into a navigable model. Returns null when the payload is
+ * unreadable (network down, wrong key, Cloud API 404, malformed body) so
+ * callers can fail closed instead of guessing.
+ */
+function parseAppState(raw: unknown): ParsedAppState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const state = raw as Partial<AppStateResponse>;
+  const tabsRaw = state.tabs;
+  let tabs: AppStateTabResponse[] = [];
+  if (tabsRaw !== null && tabsRaw !== undefined) {
+    if (!Array.isArray(tabsRaw)) return null;
+    tabs = tabsRaw.filter(isUsableTab);
+  }
+  return {
+    tabs,
+    currentBrainId: state.currentBrainId ?? null,
+    activeThoughtId: state.activeThoughtId ?? null,
+  };
+}
+
 export class NavigationQueue {
-  // The stored "tail" promise chains calls strictly one at a time. It is kept
-  // separate from each caller's result promise so a rejected caller can never
-  // wedge the queue for later callers (legacy: navQueue.then(...).catch(...)).
+  // Strictly serialises calls one at a time. Kept separate from each caller's
+  // result promise so a rejected caller can never wedge the queue for later
+  // callers.
   private tail: Promise<void> = Promise.resolve();
   private readonly sleep: (ms: number) => Promise<void>;
-  private readonly verifyDelayMs: number;
-  private readonly retryDelayMs: number;
+  private readonly pollIntervalMs: number;
+  private readonly tabReadyTimeoutMs: number;
+  private readonly activationTimeoutMs: number;
+  private readonly stateReadAttempts: number;
 
   constructor(
     private readonly endpoints: Pick<
@@ -28,8 +92,10 @@ export class NavigationQueue {
   ) {
     this.sleep =
       options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
-    this.verifyDelayMs = options.verifyDelayMs ?? 250;
-    this.retryDelayMs = options.retryDelayMs ?? 200;
+    this.pollIntervalMs = options.pollIntervalMs ?? 200;
+    this.tabReadyTimeoutMs = options.tabReadyTimeoutMs ?? 10_000;
+    this.activationTimeoutMs = options.activationTimeoutMs ?? 5_000;
+    this.stateReadAttempts = options.stateReadAttempts ?? 3;
   }
 
   async openAndNavigate(brainId: string, thoughtId: string): Promise<NavigationResult> {
@@ -45,80 +111,224 @@ export class NavigationQueue {
     return next;
   }
 
+  /**
+   * Read /app/state with a small number of retries. Transient failures (TheBrain
+   * busy, momentary proxy glitch) are retried; a persistently unreadable state
+   * fails closed rather than guessing and opening a duplicate tab.
+   */
+  private async _readAppState(): Promise<ParsedAppState | null> {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < this.stateReadAttempts; attempt++) {
+      try {
+        const raw = await this.endpoints.getAppState();
+        const parsed = parseAppState(raw);
+        if (parsed !== null) return parsed;
+        // Payload present but malformed — treat as unreadable, don't retry
+        // endlessly on a shape TheBrain will never return usefully.
+        return null;
+      } catch (err) {
+        lastError = err;
+        if (attempt < this.stateReadAttempts - 1) {
+          await this.sleep(this.pollIntervalMs);
+        }
+      }
+    }
+    console.warn('Could not read TheBrain tab state (/app/state):', lastError);
+    return null;
+  }
+
+  private async _pollUntil(
+    condition: () => Promise<boolean> | boolean,
+    timeoutMs: number,
+    label: string
+  ): Promise<boolean> {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    while (Date.now() < deadline) {
+      try {
+        if (await condition()) return true;
+      } catch (err) {
+        // Transient read failure during polling = not ready yet; keep waiting.
+        console.warn(`Navigation poll (${label}) skipped a read:`, err);
+      }
+      await this.sleep(this.pollIntervalMs);
+    }
+    return false;
+  }
+
+  /**
+   * Re-read app state and return the open tab for brainId, preferring the
+   * currently active tab when several tabs reference the same brain.
+   */
+  private async _findTab(brainId: string): Promise<AppStateTabResponse | null> {
+    const state = await this._readAppState();
+    if (!state) return null;
+    const matches = state.tabs.filter((t) => idsEqual(t.brainId, brainId));
+    if (matches.length === 0) return null;
+    const active = matches.find((t) => t.isActive);
+    return active ?? matches[0] ?? null;
+  }
+
+  private async _restoreForeground(
+    snapshot: { currentBrainId: string | null; activeThoughtId: string | null } | null,
+    targetBrainId: string
+  ): Promise<boolean> {
+    if (!snapshot || !snapshot.currentBrainId || !snapshot.activeThoughtId) return false;
+    if (idsEqual(snapshot.currentBrainId, targetBrainId)) return false; // foreground already on target
+
+    // We just moved the foreground to the target brain tab; move it back to the
+    // snapshot thought so the user is left where they started (Option B).
+    try {
+      await this.endpoints.activateThought(snapshot.currentBrainId, snapshot.activeThoughtId);
+      return await this._pollUntil(
+        async () => {
+          const fresh = await this._readAppState();
+          return (
+            !!fresh &&
+            idsEqual(fresh.currentBrainId, snapshot.currentBrainId) &&
+            idsEqual(fresh.activeThoughtId, snapshot.activeThoughtId)
+          );
+        },
+        this.activationTimeoutMs,
+        'foreground-restore'
+      );
+    } catch (err) {
+      console.error('Foreground restore activation failed:', err);
+      return false;
+    }
+  }
+
   private async _executeOpenAndNavigate(
     brainId: string,
     thoughtId: string
   ): Promise<NavigationResult> {
-    let appState: AppStateResponse | null = null;
-
     try {
-      try {
-        const raw = await this.endpoints.getAppState();
-        appState = raw;
-      } catch (err) {
-        console.warn('Could not fetch app state prior to navigation:', err);
+      // Read /app/state once up front. If we cannot read it we fail closed: we
+      // never openBrain on a guess, which is the duplicate-tab source this fix
+      // removes.
+      const state = await this._readAppState();
+      if (state === null) {
+        return {
+          ok: false,
+          error:
+            'Could not read TheBrain tab state (/app/state). Brain was not opened. Please check your Local API connection and try again.',
+        };
       }
 
-      // Legacy parity: only inspect tabs when the payload is well-formed; a
-      // malformed payload falls through to open-brain navigation.
-      if (appState && Array.isArray(appState.tabs)) {
-        if (appState.currentBrainId === brainId && appState.activeThoughtId === thoughtId) {
-          return { ok: true, action: 'already-active' };
+      // Snapshot the foreground before we touch anything, so we can put the user
+      // back where they started (Option B: never permanently steal the active tab).
+      const snapshot = state;
+
+      // 1. The thought is already the active foreground thought — nothing to do.
+      if (
+        snapshot.currentBrainId !== null &&
+        snapshot.activeThoughtId !== null &&
+        idsEqual(snapshot.currentBrainId, brainId) &&
+        idsEqual(snapshot.activeThoughtId, thoughtId)
+      ) {
+        return { ok: true, action: 'already-active' };
+      }
+
+      // 2. A tab for this brain is already open (fresh read).
+      const existingTab = await this._findTab(brainId);
+      if (existingTab) {
+        if (idsEqual(existingTab.activeThoughtId, thoughtId)) {
+          // Thought already active in its tab. Don't call activateThought — that
+          // would switch the foreground tab; leave the user where they are.
+          return { ok: true, action: 'focused' };
         }
 
-        const existingTab = appState.tabs.find((tab) => tab.brainId === brainId);
-
-        if (existingTab) {
-          if (existingTab.activeThoughtId === thoughtId) {
-            await this.endpoints.activateThought(brainId, thoughtId);
-            await this._verifyActivationState(brainId, thoughtId);
-            return { ok: true, action: 'focused' };
-          }
-
+        // Brain tab exists but a different thought is active: activate the target
+        // thought, then restore the original foreground.
+        await this.endpoints.activateThought(brainId, thoughtId);
+        const activated = await this._pollUntil(
+          async () => {
+            const tab = await this._findTab(brainId);
+            return !!tab && idsEqual(tab.activeThoughtId, thoughtId);
+          },
+          this.activationTimeoutMs,
+          'activation'
+        );
+        if (!activated) {
+          // One retry activation if the target thought did not become active.
           await this.endpoints.activateThought(brainId, thoughtId);
-          await this._verifyActivationState(brainId, thoughtId);
-          return { ok: true, action: 'activated' };
         }
+        return navigationResult('activated', await this._restoreForeground(snapshot, brainId));
       }
 
-      await this.endpoints.openBrain(brainId);
-      await this.endpoints.activateThought(brainId, thoughtId);
-      await this._verifyActivationState(brainId, thoughtId);
+      // 3. No open tab for this brain. Fail-closed: confirm state is still
+      // readable right before opening (an external action may have opened it).
+      const preOpen = await this._readAppState();
+      if (preOpen === null) {
+        return {
+          ok: false,
+          error:
+            'Could not read TheBrain tab state (/app/state) before opening. Brain was not opened.',
+        };
+      }
+      const tabJustOpened = preOpen.tabs.find((t) => idsEqual(t.brainId, brainId));
+      if (tabJustOpened) {
+        if (idsEqual(tabJustOpened.activeThoughtId, thoughtId)) {
+          return { ok: true, action: 'focused' };
+        }
+        await this.endpoints.activateThought(brainId, thoughtId);
+        const activated = await this._pollUntil(
+          async () => {
+            const tab = await this._findTab(brainId);
+            return !!tab && idsEqual(tab.activeThoughtId, thoughtId);
+          },
+          this.activationTimeoutMs,
+          'activation-after-open'
+        );
+        if (!activated) {
+          await this.endpoints.activateThought(brainId, thoughtId);
+        }
+        return navigationResult('activated', await this._restoreForeground(snapshot, brainId));
+      }
 
-      return { ok: true, action: 'opened' };
+      // Open exactly once. If it fails we never retry open — a retry-open is the
+      // duplicate-tab source this fix removes.
+      try {
+        await this.endpoints.openBrain(brainId);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('openBrain failed:', err);
+        return { ok: false, error: `Could not open brain in TheBrain app: ${message}` };
+      }
+
+      // Wait for the tab to actually appear in /app/state before activating.
+      const tabReady = await this._pollUntil(
+        async () => {
+          const tab = await this._findTab(brainId);
+          return !!tab;
+        },
+        this.tabReadyTimeoutMs,
+        'tab-ready'
+      );
+      if (!tabReady) {
+        return {
+          ok: false,
+          error: `TheBrain tab for brain ${brainId} did not become ready after open. Thought was not activated.`,
+        };
+      }
+
+      // Activate the target thought now that the tab exists.
+      await this.endpoints.activateThought(brainId, thoughtId);
+      const activated = await this._pollUntil(
+        async () => {
+          const tab = await this._findTab(brainId);
+          return !!tab && idsEqual(tab.activeThoughtId, thoughtId);
+        },
+        this.activationTimeoutMs,
+        'activation'
+      );
+      if (!activated) {
+        await this.endpoints.activateThought(brainId, thoughtId);
+      }
+      return navigationResult('opened', await this._restoreForeground(snapshot, brainId));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error('Navigation queue execution error:', err);
       return { ok: false, error: message };
     }
-  }
-
-  private async _verifyActivationState(brainId: string, thoughtId: string): Promise<boolean> {
-    // Brief delay to give TheBrain desktop UI time to finish processing tab switch
-    await this.sleep(this.verifyDelayMs);
-
-    let checkState: { currentBrainId: string | null; activeThoughtId: string | null } | undefined;
-
-    try {
-      const raw = await this.endpoints.getAppState();
-      checkState = {
-        currentBrainId: raw.currentBrainId,
-        activeThoughtId: raw.activeThoughtId,
-      };
-    } catch (err) {
-      console.warn('Post-activation state verification skipped:', err);
-      return false;
-    }
-
-    if (checkState?.currentBrainId === brainId && checkState?.activeThoughtId === thoughtId) {
-      return true;
-    }
-
-    console.warn('Post-activation check mismatch. Retrying activation call...');
-    // Retry activation once if target thought was not activated. A retry
-    // failure propagates to the outer catch and surfaces as { ok: false }.
-    await this.endpoints.activateThought(brainId, thoughtId);
-    await this.sleep(this.retryDelayMs);
-    return true;
   }
 }
