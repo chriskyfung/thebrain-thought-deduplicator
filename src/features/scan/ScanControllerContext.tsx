@@ -274,6 +274,8 @@ export function ScanControllerProvider({ children }: { children: React.ReactNode
         pairs.push({
           id: `pair-${i}`,
           name: pair.name,
+          brainAId: currentConfig.brainA.id,
+          brainBId: currentConfig.brainB.id,
           status: 'pending',
           matchFlags: flags,
           availability,

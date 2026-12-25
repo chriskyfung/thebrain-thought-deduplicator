@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { ComparisonModal } from './ComparisonModal';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
+import { useConfigStore } from '@/state/configStore';
 import { showNotification } from '@/lib/toast';
 import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/pair.js';
 import type { NavigationQueue } from '@/data/api/thebrain/navigation.js';
@@ -10,6 +11,8 @@ import type { NavigationQueue } from '@/data/api/thebrain/navigation.js';
 const samplePair: DuplicatePair = {
   id: 'pair-1',
   name: 'Artificial Intelligence',
+  brainAId: 'brain-alpha-001',
+  brainBId: 'brain-beta-002',
   status: 'pending',
   matchFlags: {
     identical_name: true,
@@ -306,6 +309,39 @@ describe('ComparisonModal Open & Activate Thought', () => {
 
     expect(mockOpenAndNavigate).toHaveBeenCalledTimes(1);
     expect(mockOpenAndNavigate).toHaveBeenCalledWith('brain-beta-002', 'th-b-201');
+
+    unmount();
+  });
+
+  it('navigates with pair brain ids even when live config brains differ', async () => {
+    const mockNavQueue = {
+      openAndNavigate: mockOpenAndNavigate.mockResolvedValue({ ok: true, action: 'activated' }),
+    } as unknown as NavigationQueue;
+    // samplePair carries scan-time brain ids; config is deliberately different.
+    useConfigStore.setState({
+      config: {
+        baseUrl: '/api/v2',
+        apiKey: '',
+        brainA: { id: 'brain-config-a', label: 'Config A' },
+        brainB: { id: 'brain-config-b', label: 'Config B' },
+      },
+    });
+    useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
+    useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
+    const { unmount } = render(
+      <ComparisonModal open={true} onClose={() => {}} navQueue={mockNavQueue} />
+    );
+
+    await act(async () => {
+      const btns = screen.getAllByRole('button', { name: /Open & Activate/ });
+      const sideABtn = btns.find((btn) => btn.getAttribute('class')?.includes('indigo-600/20'))!;
+      expect(sideABtn).toBeTruthy();
+      fireEvent.click(sideABtn);
+    });
+
+    // Pair (scan-time) brain ids win over live config.
+    expect(mockOpenAndNavigate).toHaveBeenCalledTimes(1);
+    expect(mockOpenAndNavigate).toHaveBeenCalledWith('brain-alpha-001', 'th-a-101');
 
     unmount();
   });

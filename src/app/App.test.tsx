@@ -14,6 +14,8 @@ vi.mock('@/lib/toast', () => ({ showNotification: vi.fn() }));
 const samplePair: DuplicatePair = {
   id: 'pair-1',
   name: 'Artificial Intelligence',
+  brainAId: 'brain-alpha-001',
+  brainBId: 'brain-beta-002',
   status: 'pending',
   matchFlags: {
     identical_name: true,

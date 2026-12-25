@@ -101,7 +101,9 @@ export function ComparisonModal({
 
   const handleOpenThought = async (side: 'A' | 'B') => {
     if (!pair || !navQueue) return;
-    const brainId = side === 'A' ? config.brainA.id : config.brainB.id;
+    // Navigate with the brain ids captured at scan time, not live config, so
+    // reconfiguring brains after a scan cannot send a thought to the wrong brain.
+    const brainId = side === 'A' ? pair.brainAId : pair.brainBId;
     const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
     try {
       const result = await navQueue.openAndNavigate(brainId, thoughtId);

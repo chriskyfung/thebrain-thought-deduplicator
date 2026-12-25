@@ -6,7 +6,10 @@ export function compare(
   a: { name: string; label?: string; note?: string; graph: ThoughtGraph },
   b: { name: string; label?: string; note?: string; graph: ThoughtGraph },
   options: { availability?: PairAvailability } = {}
-): { pair: Omit<DuplicatePair, 'id' | 'status'>; flags: MatchFlags } {
+): {
+  pair: Omit<DuplicatePair, 'id' | 'status' | 'brainAId' | 'brainBId'>;
+  flags: MatchFlags;
+} {
   const aAvail = options.availability?.thoughtA;
   const bAvail = options.availability?.thoughtB;
   // When availability is not supplied (legacy callers), every detail is

@@ -29,6 +29,10 @@ import type { Attachment } from '../thought/thought.js';
 export interface DuplicatePair {
   id: string;
   name: string;
+  /** The brain ids these thoughts were scanned from, captured at scan time so
+   * navigation never depends on live config (which may change after a scan). */
+  brainAId: string;
+  brainBId: string;
   status: PairStatus;
   matchFlags: MatchFlags;
   /** Which sides had their detail data actually fetched vs degraded to empty defaults. */
