@@ -1,4 +1,5 @@
 import type { TheBrainEndpoints } from './endpoints.js';
+import type { AppStateResponse } from './client.js';
 
 export type NavigationResult =
   | { ok: true; action: 'already-active' | 'focused' | 'activated' | 'opened' }
@@ -48,22 +49,12 @@ export class NavigationQueue {
     brainId: string,
     thoughtId: string
   ): Promise<NavigationResult> {
-    let appState: {
-      tabs?: Array<{ brainId?: string; activeThoughtId?: string }>;
-      currentBrainId?: string;
-      activeThoughtId?: string;
-    } | null = null;
+    let appState: AppStateResponse | null = null;
 
     try {
       try {
         const raw = await this.endpoints.getAppState();
-        appState = {
-          tabs:
-            (raw.tabs as Array<{ brainId?: string; activeThoughtId?: string }> | undefined) ??
-            undefined,
-          currentBrainId: raw.currentBrainId,
-          activeThoughtId: raw.activeThoughtId,
-        };
+        appState = raw;
       } catch (err) {
         console.warn('Could not fetch app state prior to navigation:', err);
       }
@@ -106,12 +97,7 @@ export class NavigationQueue {
     // Brief delay to give TheBrain desktop UI time to finish processing tab switch
     await this.sleep(this.verifyDelayMs);
 
-    let checkState:
-      | {
-          currentBrainId?: string;
-          activeThoughtId?: string;
-        }
-      | undefined;
+    let checkState: { currentBrainId: string | null; activeThoughtId: string | null } | undefined;
 
     try {
       const raw = await this.endpoints.getAppState();
