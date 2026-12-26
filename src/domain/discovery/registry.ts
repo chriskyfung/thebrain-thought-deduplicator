@@ -10,9 +10,3 @@ export const STRATEGY_REGISTRY: Record<DiscoveryMode, DiscoveryStrategy> = {
   sweep: characterSweepStrategy,
   batch: batchSeedStrategy,
 };
-
-export function getStrategy(mode: DiscoveryMode): DiscoveryStrategy {
-  const strategy = STRATEGY_REGISTRY[mode];
-  if (!strategy) throw new Error(`Unknown discovery strategy: ${mode}`);
-  return strategy;
-}

@@ -6,12 +6,6 @@
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 type ByteUnit = (typeof UNITS)[number];
 
-export interface FormattedBytes {
-  value: number;
-  unit: ByteUnit;
-  formatted: string;
-}
-
 /**
  * Convert raw bytes to human-readable string.
  * @param bytes - Raw byte count (non-negative integer)
