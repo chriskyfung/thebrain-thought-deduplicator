@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, act } from '@testing-library/react';
 import { ComparisonModal } from './ComparisonModal';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
@@ -42,23 +42,21 @@ beforeEach(() => {
 afterEach(() => {
   useScanStore.getState().reset();
   useUIStore.setState({ compareModalOpen: false, mergeModalOpen: false, activePairId: null });
+  cleanup();
 });
 
 function renderComparisonModal(
   overrides: {
     openAndNavigate?: ReturnType<typeof vi.fn>;
     probeAppState?: ReturnType<typeof vi.fn>;
-    navQueue?: NavigationQueue;
   } = {}
 ) {
-  const { openAndNavigate, probeAppState, navQueue } = overrides;
-  const mockNavQueue =
-    navQueue ??
-    ({
-      openAndNavigate:
-        openAndNavigate ?? vi.fn().mockResolvedValue({ ok: true, action: 'activated' }),
-      probeAppState: probeAppState ?? vi.fn().mockResolvedValue({ available: true }),
-    } as unknown as NavigationQueue);
+  const { openAndNavigate, probeAppState } = overrides;
+  const mockNavQueue = {
+    openAndNavigate:
+      openAndNavigate ?? vi.fn().mockResolvedValue({ ok: true, action: 'activated' }),
+    probeAppState: probeAppState ?? vi.fn().mockResolvedValue({ available: true }),
+  } as unknown as NavigationQueue;
 
   useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
   useUIStore.setState({ compareModalOpen: true, activePairId: 'pair-1' });
@@ -81,7 +79,7 @@ function renderComparisonModal(
     return btn!;
   };
 
-  return { unmount, flushProbe, openButton, mockNavQueue };
+  return { unmount, flushProbe, openButton };
 }
 
 describe('ComparisonModal Open & Activate Thought', () => {
