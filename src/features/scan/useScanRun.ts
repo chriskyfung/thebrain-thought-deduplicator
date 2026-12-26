@@ -60,9 +60,10 @@ export function useScanRun(form: ScanFormValues) {
 
       const strategy = STRATEGY_REGISTRY[m];
       const { config: currentConfig } = useConfigStore.getState();
+      const demo = form.isDemoActive();
       const client = createTheBrainClient({
-        baseUrl: form.isDemoActive() ? DEMO_BASE_URL : currentConfig.baseUrl,
-        apiKey: form.isDemoActive() ? '' : currentConfig.apiKey,
+        baseUrl: demo ? DEMO_BASE_URL : currentConfig.baseUrl,
+        apiKey: demo ? '' : currentConfig.apiKey,
       });
 
       const result = await strategy.run({
