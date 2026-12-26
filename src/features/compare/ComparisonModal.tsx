@@ -5,14 +5,13 @@ import * as React from 'react';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
-import { errorMessage } from '@/lib/errorMessage.js';
-import { showNotification } from '@/lib/toast';
-import { Columns, X, Trash2 } from 'lucide-react';
 import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
+import { Columns, X, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
 import { Badge } from '@/components/ui/badge';
 import { OpenActivateButton } from './OpenActivateButton';
+import { useComparisonNavigation } from './useComparisonNavigation';
 
 function renderRelations(
   parents: Array<{ name: string }>,
@@ -82,10 +81,6 @@ function renderAttachments(attachments: Attachment[]) {
   );
 }
 
-function notifyNavigationError(message: string) {
-  showNotification('Navigation Error', `Could not activate thought: ${message}`, 'error');
-}
-
 export function ComparisonModal({
   open,
   onClose,
@@ -105,111 +100,8 @@ export function ComparisonModal({
     [rawPairs, activePairId]
   );
 
-  // Whether the TheBrain Local API /app/state endpoint is reachable. Open &
-  // Activate is disabled while probing and whenever the endpoint is unreachable
-  // (network down, wrong API key, or Cloud API which does not expose /app/*).
-  const [probeStatus, setProbeStatus] = React.useState<'checking' | 'available' | 'unavailable'>(
-    'checking'
-  );
-  // Which side's navigation is in flight; both buttons disable while pending.
-  const [pendingSide, setPendingSide] = React.useState<'A' | 'B' | null>(null);
-
-  // Both Open & Activate buttons share the same disabled state.
-  const navDisabled = probeStatus !== 'available' || pendingSide !== null || !navQueue;
-
-  const runProbe = React.useCallback(async () => {
-    if (!navQueue) {
-      return 'unavailable';
-    }
-    try {
-      const result = await navQueue.probeAppState();
-      return result.available ? 'available' : 'unavailable';
-    } catch {
-      return 'unavailable';
-    }
-  }, [navQueue]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    runProbe()
-      .then((status) => {
-        if (!cancelled) setProbeStatus(status);
-      })
-      .catch(() => {
-        if (!cancelled) setProbeStatus('unavailable');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [navQueue, runProbe]);
-
-  const handleOpenThought = async (side: 'A' | 'B') => {
-    if (!pair || !navQueue) return;
-    // Navigate with the brain ids captured at scan time, not live config, so
-    // reconfiguring brains after a scan cannot send a thought to the wrong brain.
-    const { brainId, thoughtId } =
-      side === 'A'
-        ? { brainId: pair.brainAId, thoughtId: pair.thoughtA.id }
-        : { brainId: pair.brainBId, thoughtId: pair.thoughtB.id };
-    setPendingSide(side);
-    try {
-      const result = await navQueue.openAndNavigate(brainId, thoughtId);
-      if (!result.ok) {
-        notifyNavigationError(result.error);
-        return;
-      }
-      // Contextual toasts per legacy behavior. TheBrain has no background-only
-      // activation, so activating another brain briefly moves the foreground tab;
-      // we restore it when possible (foregroundRestored).
-      const sideLabel = side === 'A' ? 'Brain A' : 'Brain B';
-      const restored =
-        result.foregroundRestored === true
-          ? ' — you are back on your original tab'
-          : result.foregroundRestored === false
-            ? ' — your previous tab could not be restored'
-            : '';
-      switch (result.action) {
-        case 'already-active':
-          showNotification(
-            'Already Active',
-            `${pair.name} is already focused in ${sideLabel}.`,
-            'info'
-          );
-          break;
-        case 'focused':
-          showNotification(
-            'Thought Focused',
-            `${pair.name} is already active in ${sideLabel}; switch to that tab to view it.${restored}`,
-            'info'
-          );
-          break;
-        case 'activated':
-          showNotification(
-            'Thought Activated',
-            `Navigated to ${pair.name} in ${sideLabel}.${restored}`,
-            'success'
-          );
-          break;
-        case 'opened':
-          showNotification(
-            'Brain Opened',
-            `${pair.name} opened in ${sideLabel} and activated.${restored}`,
-            'success'
-          );
-          break;
-        default:
-          showNotification(
-            'Thought Activated',
-            `Navigated to ${pair.name} in ${sideLabel}.`,
-            'success'
-          );
-      }
-    } catch (err) {
-      notifyNavigationError(errorMessage(err));
-    } finally {
-      setPendingSide(null);
-    }
-  };
+  const { probeStatus, pendingSide, navDisabled, runProbe, setProbeStatus, openThought } =
+    useComparisonNavigation({ pair, navQueue });
 
   // Slice A: wire Merge Preview button to open MergeModal (legacy parity)
   // Keep compare open so merge stacks on top; set mergePairId explicitly.
@@ -332,7 +224,7 @@ export function ComparisonModal({
                   color="indigo"
                   disabled={navDisabled}
                   pending={pendingSide === 'A'}
-                  onClick={() => handleOpenThought('A')}
+                  onClick={() => openThought('A')}
                 />
                 <Button
                   onClick={() => deleteThought(pair, 'A', { onSuccess: onClose })}
@@ -422,7 +314,7 @@ export function ComparisonModal({
                   color="teal"
                   disabled={navDisabled}
                   pending={pendingSide === 'B'}
-                  onClick={() => handleOpenThought('B')}
+                  onClick={() => openThought('B')}
                 />
                 <Button
                   onClick={() => deleteThought(pair, 'B', { onSuccess: onClose })}
