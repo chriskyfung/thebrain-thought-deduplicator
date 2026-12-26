@@ -1,4 +1,4 @@
-import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/index.js';
 
 /** Build a well-formed DuplicatePair for tests, mirroring the shape produced
  *  by the scan controller. Overrides merge shallowly so a single field can be

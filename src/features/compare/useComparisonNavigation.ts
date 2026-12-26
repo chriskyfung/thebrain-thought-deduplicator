@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { NavigationQueue, NavigationResult } from '@/data/api/thebrain/navigation/index.js';
-import type { DuplicatePair } from '@/domain/comparison/pair.js';
+import type { DuplicatePair } from '@/domain/comparison/index.js';
 import { errorMessage } from '@/lib/errorMessage.js';
 import { showNotification } from '@/lib/toast';
 

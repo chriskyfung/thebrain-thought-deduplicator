@@ -7,7 +7,7 @@ import { ChevronRight, ChevronDown, GitMerge, Columns, Trash2, Forward } from 'l
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useDeleteThought } from './useDeleteThought';
-import type { DuplicatePair } from '@/domain/comparison/pair.js';
+import type { DuplicatePair } from '@/domain/comparison/index.js';
 import type { Attachment } from '@/domain/thought/thought.js';
 
 interface PairCardProps {

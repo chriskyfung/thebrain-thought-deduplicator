@@ -5,7 +5,7 @@ import { ComparisonModal } from './ComparisonModal';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
-import type { DuplicatePair, PairAvailability } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, PairAvailability } from '@/domain/comparison/index.js';
 import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 const samplePair = makeDuplicatePair();

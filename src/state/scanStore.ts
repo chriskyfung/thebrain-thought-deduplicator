@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { DuplicatePair, MatchCriteria, PairStatus } from '@/domain/comparison/pair.js';
-import { matches } from '@/domain/comparison/criteria.js';
+import { matches } from '@/domain/comparison/index.js';
+import type { DuplicatePair, MatchCriteria, PairStatus } from '@/domain/comparison/index.js';
 
 interface ScanState {
   isScanning: boolean;
