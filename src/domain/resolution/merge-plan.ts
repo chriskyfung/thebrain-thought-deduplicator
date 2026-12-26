@@ -1,4 +1,4 @@
-import type { DuplicatePair } from '../comparison/pair.js';
+import type { DuplicatePair } from '../comparison/index.js';
 
 export interface MergePlan {
   keepBrain: 'A' | 'B';

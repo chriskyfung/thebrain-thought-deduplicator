@@ -1,4 +1,4 @@
-import type { DuplicatePair, PairStatus } from '../comparison/pair.js';
+import type { DuplicatePair, PairStatus } from '../comparison/index.js';
 
 export type ResolutionAction = 'skip' | 'delete_a' | 'delete_b' | 'merge';
 
