@@ -1,5 +1,5 @@
 import type { CandidatePair } from '@/domain/discovery/discovery.js';
-import type { PairAvailability } from '@/domain/comparison/pair.js';
+import type { PairAvailability } from '@/domain/comparison/index.js';
 
 /** Minimal client surface used to enrich a candidate pair with graph + note detail. */
 export interface DetailFetchClient {

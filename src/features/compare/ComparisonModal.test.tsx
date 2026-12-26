@@ -5,7 +5,7 @@ import { ComparisonModal } from './ComparisonModal';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
-import type { DuplicatePair, PairAvailability } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, PairAvailability } from '@/domain/comparison/index.js';
 import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 const samplePair = makeDuplicatePair();
@@ -18,7 +18,7 @@ vi.mock('@/features/scan/ScanControllerContext', () => ({
   }),
 }));
 
-vi.mock('@/data/api/thebrain/client.js', () => {
+vi.mock('@/data/api/thebrain/index.js', () => {
   return {
     createTheBrainClient: vi.fn(() => {
       return {
@@ -34,7 +34,7 @@ vi.mock('@/lib/toast', () => ({
 
 const mockDeleteThought = vi.fn().mockResolvedValue({ success: true });
 
-vi.mock('@/data/api/thebrain/client.js', () => ({
+vi.mock('@/data/api/thebrain/index.js', () => ({
   createTheBrainClient: vi.fn(() => ({
     deleteThought: mockDeleteThought,
   })),

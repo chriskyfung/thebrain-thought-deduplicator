@@ -12,7 +12,7 @@ const { mockDeleteThought, mockShowNotification } = vi.hoisted(() => ({
   mockShowNotification: vi.fn(),
 }));
 
-vi.mock('@/data/api/thebrain/client.js', () => ({
+vi.mock('@/data/api/thebrain/index.js', () => ({
   createTheBrainClient: vi.fn(() => ({
     deleteThought: mockDeleteThought,
   })),

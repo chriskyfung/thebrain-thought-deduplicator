@@ -6,7 +6,7 @@ import { useUIStore } from '@/state/uiStore';
 import { useScanController } from '@/features/scan/ScanControllerContext';
 import { PairCard } from './PairCard';
 import { Button } from '@/components/ui/button';
-import type { DuplicatePair, MatchCriteria } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, MatchCriteria } from '@/domain/comparison/index.js';
 
 export function ResultsList() {
   const {

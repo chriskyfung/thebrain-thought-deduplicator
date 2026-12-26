@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
-import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { showNotification } from '@/lib/toast';
 import { Check, GitMerge } from 'lucide-react';
 

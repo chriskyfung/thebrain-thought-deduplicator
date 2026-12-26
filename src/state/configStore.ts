@@ -1,7 +1,7 @@
 import { persist } from 'zustand/middleware';
 import { create } from 'zustand';
 import { z } from 'zod';
-import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { DEFAULT_API_BASE_URL, LEGACY_API_BASE_URLS, env } from '@/lib/env.js';
 
 // Ephemeral timer handle for periodic API health checks.

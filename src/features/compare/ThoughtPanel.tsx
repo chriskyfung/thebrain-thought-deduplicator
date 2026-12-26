@@ -1,6 +1,6 @@
 'use client';
 
-import type { DuplicatePair, ThoughtAvailability } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, ThoughtAvailability } from '@/domain/comparison/index.js';
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 import { OpenActivateButton } from './OpenActivateButton';
