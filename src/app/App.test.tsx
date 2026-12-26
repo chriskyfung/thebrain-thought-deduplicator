@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react';
 import { server } from '@/data/mocks/node.js';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
-import type { DuplicatePair, MatchFlags } from '@/domain/comparison/pair.js';
+import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 vi.mock('@tanstack/react-query-devtools', () => ({
   ReactQueryDevtools: () => null,
@@ -11,45 +11,7 @@ vi.mock('@tanstack/react-query-devtools', () => ({
 
 vi.mock('@/lib/toast', () => ({ showNotification: vi.fn() }));
 
-const samplePair: DuplicatePair = {
-  id: 'pair-1',
-  name: 'Artificial Intelligence',
-  brainAId: 'brain-alpha-001',
-  brainBId: 'brain-beta-002',
-  status: 'pending',
-  matchFlags: {
-    identical_name: true,
-    same_label: true,
-    same_note: false,
-    same_graph: false,
-    exact_all: false,
-    subset_match: false,
-    a_subset_of_b: false,
-    b_subset_of_a: false,
-  } as MatchFlags,
-  thoughtA: {
-    id: 'th-a-101',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-  thoughtB: {
-    id: 'th-b-201',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-};
+const samplePair = makeDuplicatePair();
 
 const defaultConfig = {
   baseUrl: LEGACY_API_BASE_URLS[0]!,

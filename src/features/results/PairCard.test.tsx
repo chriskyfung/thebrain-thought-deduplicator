@@ -4,51 +4,13 @@ import { PairCard } from './PairCard';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
-import type { DuplicatePair } from '@/domain/comparison/pair.js';
+import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 vi.mock('@/state/scanStore');
 vi.mock('@/state/uiStore');
 vi.mock('@/features/results/useDeleteThought');
 
-const basePair: DuplicatePair = {
-  id: 'pair-1',
-  name: 'Artificial Intelligence',
-  brainAId: 'brain-alpha-001',
-  brainBId: 'brain-beta-002',
-  status: 'pending',
-  matchFlags: {
-    identical_name: true,
-    same_label: true,
-    same_note: true,
-    same_graph: true,
-    exact_all: false,
-    subset_match: false,
-    a_subset_of_b: false,
-    b_subset_of_a: false,
-  },
-  thoughtA: {
-    id: 'th-a-101',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-  thoughtB: {
-    id: 'th-b-201',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-};
+const basePair = makeDuplicatePair({ matchFlags: { same_note: true, same_graph: true } });
 
 beforeEach(() => {
   vi.mocked(useScanStore).mockReturnValue({
