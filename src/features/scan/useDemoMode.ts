@@ -15,7 +15,7 @@ import type { ScanMutationVariables } from './useScanRun.js';
 export interface UseDemoModeParams {
   isDemoActive: boolean;
   setIsDemoActive: (v: boolean) => void;
-  scan: (overrides?: Partial<ScanMutationVariables>) => void;
+  scan: (overrides?: Pick<ScanMutationVariables, 'allowEmptyQuery'>) => void;
   setBrain: (side: 'A' | 'B', brain: { id: string; name: string }) => void;
   setAvailableBrains: (brains: Array<{ id: string; name: string }>) => void;
   loadBrains: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;

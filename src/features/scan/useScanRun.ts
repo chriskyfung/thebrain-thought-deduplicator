@@ -226,7 +226,7 @@ export function useScanRun(form: ScanFormValues) {
     },
   });
 
-  const scan = (overrides: Partial<ScanMutationVariables> = {}) => {
+  const scan = (overrides: Pick<ScanMutationVariables, 'allowEmptyQuery'> = {}) => {
     runScan.mutate(buildScanVariables(form, overrides));
   };
 
@@ -242,7 +242,7 @@ export function useScanRun(form: ScanFormValues) {
 
 function buildScanVariables(
   form: ScanFormValues,
-  overrides: Partial<ScanMutationVariables> = {}
+  overrides: Pick<ScanMutationVariables, 'allowEmptyQuery'> = {}
 ): ScanMutationVariables {
   return {
     allowEmptyQuery: overrides.allowEmptyQuery ?? false,
