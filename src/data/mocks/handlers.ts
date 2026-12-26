@@ -46,7 +46,7 @@ export const handlers: HttpHandler[] = [
             id: 'tab-demo-2',
             brainId: 'brain-beta-002',
             brainName: 'Project Archives',
-            isActive: true,
+            isActive: false,
             activeThoughtId: 'th-b-201',
             activeThoughtName: 'Artificial Intelligence',
           },

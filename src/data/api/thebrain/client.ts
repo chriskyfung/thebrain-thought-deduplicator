@@ -4,6 +4,27 @@ export interface TheBrainClientOptions extends HttpClientOptions {
   apiKey?: string;
 }
 
+/** TheBrain Local API App Control contract (docs/thebrain/api/{v1,v2}/docs.json). */
+
+export interface AppStateTabResponse {
+  id: string;
+  brainId: string;
+  brainName: string | null;
+  isActive: boolean;
+  activeThoughtId: string | null;
+  activeThoughtName: string | null;
+}
+
+export interface AppStateResponse {
+  currentBrainId: string | null;
+  currentBrainName: string | null;
+  activeThoughtId: string | null;
+  activeThoughtName: string | null;
+  isLoggedIn: boolean;
+  userId: string | null;
+  tabs: AppStateTabResponse[] | null;
+}
+
 function normalizeApiPath(baseUrl: string, path: string): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
   // Strip a duplicate leading /api from the PATH when baseUrl already ends with /api,
@@ -29,16 +50,13 @@ export function createTheBrainClient(options: TheBrainClientOptions) {
 
   return {
     getAppState: (init?: RequestInit & { signal?: AbortSignal }) =>
-      http.get<{ tabs?: Array<unknown>; currentBrainId?: string; activeThoughtId?: string }>(
-        normalizeApiPath(httpOptions.baseUrl, '/app/state'),
-        {
-          headers: getHeaders(),
-          ...init,
-        }
-      ),
+      http.get<AppStateResponse>(normalizeApiPath(httpOptions.baseUrl, '/app/state'), {
+        headers: getHeaders(),
+        ...init,
+      }),
 
     openBrain: (brainId: string, init?: RequestInit & { signal?: AbortSignal }) =>
-      http.post<{ success: boolean }>(
+      http.post<unknown>(
         normalizeApiPath(httpOptions.baseUrl, `/app/brain/${encodeURIComponent(brainId)}/open`),
         undefined,
         {
@@ -52,7 +70,7 @@ export function createTheBrainClient(options: TheBrainClientOptions) {
       thoughtId: string,
       init?: RequestInit & { signal?: AbortSignal }
     ) =>
-      http.post<{ success: boolean }>(
+      http.post<unknown>(
         normalizeApiPath(
           httpOptions.baseUrl,
           `/app/brain/${encodeURIComponent(brainId)}/thought/${encodeURIComponent(thoughtId)}/activate`

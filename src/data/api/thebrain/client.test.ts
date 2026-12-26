@@ -86,12 +86,10 @@ describe('createTheBrainClient', () => {
     expect(results.length).toBe(MOCK_BRAINS.length);
   });
 
-  it('openBrain and activateThought succeed against MSW', async () => {
+  it('openBrain and activateThought succeed against MSW (Local API /app/* endpoints return no body)', async () => {
     const client = createTheBrainClient({ baseUrl: `${BASE}/api` });
-    await expect(client.openBrain('brain-alpha-001')).resolves.toMatchObject({ success: true });
-    await expect(client.activateThought('brain-alpha-001', 'th-a-101')).resolves.toMatchObject({
-      success: true,
-    });
+    await expect(client.openBrain('brain-alpha-001')).resolves.toBeDefined();
+    await expect(client.activateThought('brain-alpha-001', 'th-a-101')).resolves.toBeDefined();
   });
 
   it('deleteThought succeeds against MSW', async () => {
