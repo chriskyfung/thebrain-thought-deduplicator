@@ -262,21 +262,60 @@ export class NavigationQueue {
     const matches = (tab: AppStateTabResponse | null) =>
       !!tab && idsEqual(tab.activeThoughtId, thoughtId);
 
-    await this.endpoints.activateThought(brainId, thoughtId);
-    let verified = await this._pollUntil(
-      async () => matches(await this._findTab(brainId)),
-      this.activationTimeoutMs,
-      'activation'
-    );
-    if (!verified) {
+    // Activate, poll for confirmation, retry activation once on timeout,
+    // poll again — only `true` when the target tab's active thought is
+    // actually observed. At most two activateThought calls.
+    for (let attempt = 0; attempt < 2; attempt++) {
       await this.endpoints.activateThought(brainId, thoughtId);
-      verified = await this._pollUntil(
-        async () => matches(await this._findTab(brainId)),
-        this.activationTimeoutMs,
-        'activation'
-      );
+      if (
+        await this._pollUntil(
+          async () => matches(await this._findTab(brainId)),
+          this.activationTimeoutMs,
+          'activation'
+        )
+      ) {
+        return true;
+      }
     }
-    return verified;
+    return false;
+  }
+
+  /**
+   * Activate the target thought inside the given (already-read) tab, then
+   * restore the original foreground. Shared by the existing-tab,
+   * pre-open-re-check, and post-open branches so restore-on-failure lives
+   * in exactly one place.
+   *
+   * When `tab` already holds `thoughtId`, returns `focused` without calling
+   * `activateThought` (that would switch the foreground tab). Otherwise
+   * activates and verifies; on failure attempts best-effort restore and
+   * returns { ok: false }. `action` is 'activated' for an already-open tab
+   * or 'opened' for a tab just opened. Never opens a brain itself — the
+   * caller opens exactly once.
+   */
+  private async _activateInTab(
+    tab: AppStateTabResponse | null,
+    brainId: string,
+    thoughtId: string,
+    snapshot: ParsedAppState | null,
+    action: 'activated' | 'opened'
+  ): Promise<NavigationResult> {
+    if (!tab || !idsEqual(tab.activeThoughtId, thoughtId)) {
+      const verified = await this._activateAndVerify(brainId, thoughtId);
+      if (!verified) {
+        // Best-effort restore: activation may have switched foreground before
+        // it failed verification.
+        await this._restoreForeground(snapshot, brainId);
+        return {
+          ok: false,
+          error: `Thought ${thoughtId} was not activated in brain ${brainId}.`,
+        };
+      }
+      return navigationResult(action, await this._restoreForeground(snapshot, brainId));
+    }
+    // Thought already active in its tab. Don't call activateThought — that
+    // would switch the foreground tab; leave the user where they are.
+    return { ok: true, action: 'focused' };
   }
 
   private async _executeOpenAndNavigate(
@@ -315,25 +354,7 @@ export class NavigationQueue {
       // 2. A tab for this brain is already open (fresh read).
       const existingTab = await this._findTab(brainId);
       if (existingTab) {
-        if (idsEqual(existingTab.activeThoughtId, thoughtId)) {
-          // Thought already active in its tab. Don't call activateThought — that
-          // would switch the foreground tab; leave the user where they are.
-          return { ok: true, action: 'focused' };
-        }
-
-        // Brain tab exists but a different thought is active: activate the target
-        // thought, then restore the original foreground.
-        const verified = await this._activateAndVerify(brainId, thoughtId);
-        if (!verified) {
-          // Best-effort restore: activation may have switched foreground before
-          // it failed verification.
-          await this._restoreForeground(snapshot, brainId);
-          return {
-            ok: false,
-            error: `Thought ${thoughtId} was not activated in brain ${brainId}.`,
-          };
-        }
-        return navigationResult('activated', await this._restoreForeground(snapshot, brainId));
+        return await this._activateInTab(existingTab, brainId, thoughtId, snapshot, 'activated');
       }
 
       // 3. No open tab for this brain. Fail-closed: confirm state is still
@@ -348,20 +369,7 @@ export class NavigationQueue {
       }
       const tabJustOpened = preOpen.tabs.find((t) => idsEqual(t.brainId, brainId));
       if (tabJustOpened) {
-        if (idsEqual(tabJustOpened.activeThoughtId, thoughtId)) {
-          return { ok: true, action: 'focused' };
-        }
-        const verified = await this._activateAndVerify(brainId, thoughtId);
-        if (!verified) {
-          // Best-effort restore: activation may have switched foreground before
-          // it failed verification.
-          await this._restoreForeground(snapshot, brainId);
-          return {
-            ok: false,
-            error: `Thought ${thoughtId} was not activated in brain ${brainId}.`,
-          };
-        }
-        return navigationResult('activated', await this._restoreForeground(snapshot, brainId));
+        return await this._activateInTab(tabJustOpened, brainId, thoughtId, snapshot, 'activated');
       }
 
       // Open exactly once. If it fails we never retry open — a retry-open is the
@@ -385,24 +393,16 @@ export class NavigationQueue {
         'tab-ready'
       );
       if (!tabReady) {
+        // Deliberately no foreground restore here: we never switched the
+        // foreground to the target brain, so there is nothing to yank back.
         return {
           ok: false,
           error: `TheBrain tab for brain ${brainId} did not become ready after open. Thought was not activated.`,
         };
       }
 
-      // Activate the target thought now that the tab exists.
-      const verified = await this._activateAndVerify(brainId, thoughtId);
-      if (!verified) {
-        // Best-effort restore: activation may have switched foreground before
-        // it failed verification.
-        await this._restoreForeground(snapshot, brainId);
-        return {
-          ok: false,
-          error: `Thought ${thoughtId} was not activated in brain ${brainId}.`,
-        };
-      }
-      return navigationResult('opened', await this._restoreForeground(snapshot, brainId));
+      // tab just appeared; activate the target thought now that it exists.
+      return await this._activateInTab(null, brainId, thoughtId, snapshot, 'opened');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error('Navigation queue execution error:', err);
