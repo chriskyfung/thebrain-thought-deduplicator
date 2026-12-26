@@ -8,7 +8,7 @@ import { compare } from '@/domain/comparison/comparison.js';
 import { normalizeGraph } from '@/domain/thought/normalize.js';
 import type { DuplicatePair } from '@/domain/comparison/pair.js';
 import type { ThoughtId } from '@/domain/thought/thought.js';
-import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { inspectPair, computeAvailability, type DetailFailure } from './inspectPair.js';
 import { showNotification } from '@/lib/toast';
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';

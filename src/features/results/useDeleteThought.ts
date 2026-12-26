@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { useConfigStore } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
-import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { showNotification } from '@/lib/toast';
 import type { DuplicatePair } from '@/domain/comparison/pair.js';
 

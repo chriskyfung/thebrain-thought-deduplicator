@@ -26,7 +26,7 @@ vi.mock('@/lib/toast', () => ({
 
 const mockDeleteThought = vi.fn().mockResolvedValue({ success: true });
 
-vi.mock('@/data/api/thebrain/client.js', () => ({
+vi.mock('@/data/api/thebrain/index.js', () => ({
   createTheBrainClient: vi.fn(() => ({
     deleteThought: mockDeleteThought,
   })),

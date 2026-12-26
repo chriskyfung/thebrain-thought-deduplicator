@@ -7,7 +7,7 @@ import { ScanPanel } from '@/features/scan/ScanPanel';
 import { ResultsList } from '@/features/results/ResultsList';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
-import { createTheBrainClient } from '@/data/api/thebrain/client.js';
+import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { ScanControllerProvider } from '@/features/scan/ScanControllerContext';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
