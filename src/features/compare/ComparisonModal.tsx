@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
+import { errorMessage } from '@/lib/errorMessage.js';
 import { showNotification } from '@/lib/toast';
 import { Columns, X, Trash2 } from 'lucide-react';
 import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
@@ -80,6 +81,10 @@ function renderAttachments(attachments: Attachment[]) {
   );
 }
 
+function notifyNavigationError(message: string) {
+  showNotification('Navigation Error', `Could not activate thought: ${message}`, 'error');
+}
+
 export function ComparisonModal({
   open,
   onClose,
@@ -107,6 +112,9 @@ export function ComparisonModal({
   );
   // Which side's navigation is in flight; both buttons disable while pending.
   const [pendingSide, setPendingSide] = React.useState<'A' | 'B' | null>(null);
+
+  // Both Open & Activate buttons share the same disabled state.
+  const navDisabled = probeStatus !== 'available' || pendingSide !== null || !navQueue;
 
   const runProbe = React.useCallback(async () => {
     if (!navQueue) {
@@ -138,17 +146,15 @@ export function ComparisonModal({
     if (!pair || !navQueue) return;
     // Navigate with the brain ids captured at scan time, not live config, so
     // reconfiguring brains after a scan cannot send a thought to the wrong brain.
-    const brainId = side === 'A' ? pair.brainAId : pair.brainBId;
-    const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
+    const { brainId, thoughtId } =
+      side === 'A'
+        ? { brainId: pair.brainAId, thoughtId: pair.thoughtA.id }
+        : { brainId: pair.brainBId, thoughtId: pair.thoughtB.id };
     setPendingSide(side);
     try {
       const result = await navQueue.openAndNavigate(brainId, thoughtId);
       if (!result.ok) {
-        showNotification(
-          'Navigation Error',
-          `Could not activate thought: ${result.error}`,
-          'error'
-        );
+        notifyNavigationError(result.error);
         return;
       }
       // Contextual toasts per legacy behavior. TheBrain has no background-only
@@ -198,11 +204,7 @@ export function ComparisonModal({
           );
       }
     } catch (err) {
-      showNotification(
-        'Navigation Error',
-        `Could not activate thought: ${err instanceof Error ? err.message : String(err)}`,
-        'error'
-      );
+      notifyNavigationError(errorMessage(err));
     } finally {
       setPendingSide(null);
     }
@@ -327,7 +329,7 @@ export function ComparisonModal({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleOpenThought('A')}
-                  disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
+                  disabled={navDisabled}
                   aria-busy={pendingSide === 'A'}
                   className="flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30 disabled:cursor-not-allowed disabled:opacity-50"
                   title="Open Brain & Activate Thought in TheBrain App"
@@ -420,7 +422,7 @@ export function ComparisonModal({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleOpenThought('B')}
-                  disabled={probeStatus !== 'available' || pendingSide !== null || !navQueue}
+                  disabled={navDisabled}
                   aria-busy={pendingSide === 'B'}
                   className="flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30 disabled:cursor-not-allowed disabled:opacity-50"
                   title="Open Brain & Activate Thought in TheBrain App"
