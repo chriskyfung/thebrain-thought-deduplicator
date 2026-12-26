@@ -20,6 +20,22 @@ interface ThoughtPanelProps {
   onDelete: () => void;
 }
 
+// Static, complete Tailwind tokens so the scanner emits each accent color's
+// panel border and label text classes. Dynamic interpolation
+// (e.g. `border-${accent}-500/30`) is invisible to Tailwind's extractor.
+const PANEL_CLASSES: Record<ThoughtPanelSide, string> = {
+  A: 'flex flex-col space-y-4 rounded-xl border border-indigo-500/30 bg-slate-900/80 p-5 text-left',
+  B: 'flex flex-col space-y-4 rounded-xl border border-teal-500/30 bg-slate-900/80 p-5 text-left',
+};
+const LABEL_CLASSES: Record<ThoughtPanelSide, string> = {
+  A: 'block font-mono text-[10px] tracking-wider text-indigo-400 uppercase',
+  B: 'block font-mono text-[10px] tracking-wider text-teal-400 uppercase',
+};
+const SIDE_COLOR: Record<ThoughtPanelSide, 'indigo' | 'teal'> = {
+  A: 'indigo',
+  B: 'teal',
+};
+
 /** One side of the comparison: brain header, Open & Activate trigger, and the
  *  thought's detail (ID, name/label, note, relations, attachments). Both sides
  *  share this markup; only the accent color, label, and data differ. */
@@ -33,22 +49,6 @@ export function ThoughtPanel({
   onOpen,
   onDelete,
 }: ThoughtPanelProps) {
-  // Static, complete Tailwind tokens so the scanner emits each accent color's
-  // panel border and label text classes. Dynamic interpolation
-  // (e.g. `border-${accent}-500/30`) is invisible to Tailwind's extractor.
-  const PANEL_CLASSES: Record<ThoughtPanelSide, string> = {
-    A: 'flex flex-col space-y-4 rounded-xl border border-indigo-500/30 bg-slate-900/80 p-5 text-left',
-    B: 'flex flex-col space-y-4 rounded-xl border border-teal-500/30 bg-slate-900/80 p-5 text-left',
-  };
-  const LABEL_CLASSES: Record<ThoughtPanelSide, string> = {
-    A: 'block font-mono text-[10px] tracking-wider text-indigo-400 uppercase',
-    B: 'block font-mono text-[10px] tracking-wider text-teal-400 uppercase',
-  };
-  const SIDE_COLOR: Record<ThoughtPanelSide, 'indigo' | 'teal'> = {
-    A: 'indigo',
-    B: 'teal',
-  };
-
   return (
     <div className={PANEL_CLASSES[side]}>
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
