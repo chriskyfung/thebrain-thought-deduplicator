@@ -1,6 +1,5 @@
 'use client';
 
-import type { Attachment } from '@/domain/thought/thought.js';
 import * as React from 'react';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
@@ -11,75 +10,9 @@ import { Button } from '@/components/ui/button';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
 import { Badge } from '@/components/ui/badge';
 import { OpenActivateButton } from './OpenActivateButton';
+import { ThoughtAttachments } from './ThoughtAttachments';
+import { ThoughtRelations } from './ThoughtRelations';
 import { useComparisonNavigation } from './useComparisonNavigation';
-
-function renderRelations(
-  parents: Array<{ name: string }>,
-  children: Array<{ name: string }>,
-  jumps: Array<{ name: string }>,
-  siblings: Array<{ name: string }>
-) {
-  const renderItems = (title: string, items: Array<{ name: string }>, color: string) => {
-    if (!items || items.length === 0) return '';
-    return items.map((item, index) => (
-      <div
-        key={`${title}-${index}`}
-        className="my-1 flex items-center justify-between rounded border border-slate-800/80 bg-slate-950/80 p-1.5"
-      >
-        <span className="text-xs font-medium text-slate-200">{item.name}</span>
-        <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${color}`}>{title}</span>
-      </div>
-    ));
-  };
-
-  const hasRelations =
-    parents.length > 0 || children.length > 0 || jumps.length > 0 || siblings.length > 0;
-  if (!hasRelations) {
-    return (
-      <p className="text-xs text-slate-500 italic">
-        No related thoughts (parents, children, jumps, or siblings).
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-1.5 text-xs">
-      {renderItems(
-        'Parent',
-        parents,
-        'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-      )}
-      {renderItems('Child', children, 'bg-teal-500/20 text-teal-300 border border-teal-500/30')}
-      {renderItems('Jump', jumps, 'bg-purple-500/20 text-purple-300 border border-purple-500/30')}
-      {renderItems(
-        'Sibling',
-        siblings,
-        'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-      )}
-    </div>
-  );
-}
-
-function renderAttachments(attachments: Attachment[]) {
-  if (!attachments || attachments.length === 0) {
-    return <p className="text-slate-500 italic">No attached files.</p>;
-  }
-  return (
-    <div className="space-y-1 text-xs">
-      {attachments.map((att, index) => (
-        <div
-          key={`att-${index}`}
-          className="flex items-center justify-between rounded border border-slate-800/80 bg-slate-950/80 p-1.5"
-        >
-          <span className="flex items-center gap-1.5 truncate font-mono text-slate-300">
-            {att.name}
-          </span>
-          <span className="font-mono text-[10px] text-slate-500">{att.size || 'Size N/A'}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function ComparisonModal({
   open,
@@ -279,12 +212,12 @@ export function ComparisonModal({
                 <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
                   Links & Related Thoughts
                 </span>
-                {renderRelations(
-                  pair.thoughtA.parents.map((n) => ({ name: n })),
-                  pair.thoughtA.children.map((n) => ({ name: n })),
-                  pair.thoughtA.jumps.map((n) => ({ name: n })),
-                  pair.thoughtA.siblings.map((n) => ({ name: n }))
-                )}
+                <ThoughtRelations
+                  parents={pair.thoughtA.parents.map((n) => ({ name: n }))}
+                  children={pair.thoughtA.children.map((n) => ({ name: n }))}
+                  jumps={pair.thoughtA.jumps.map((n) => ({ name: n }))}
+                  siblings={pair.thoughtA.siblings.map((n) => ({ name: n }))}
+                />
                 {pair.availability?.thoughtA?.graph === false && (
                   <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
                     Graph unavailable (fetch failed)
@@ -296,7 +229,7 @@ export function ComparisonModal({
                 <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
                   Attachments
                 </span>
-                {renderAttachments(pair.thoughtA.attachments)}
+                <ThoughtAttachments attachments={pair.thoughtA.attachments} />
               </div>
             </div>
           </div>
@@ -369,12 +302,12 @@ export function ComparisonModal({
                 <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
                   Links & Related Thoughts
                 </span>
-                {renderRelations(
-                  pair.thoughtB.parents.map((n) => ({ name: n })),
-                  pair.thoughtB.children.map((n) => ({ name: n })),
-                  pair.thoughtB.jumps.map((n) => ({ name: n })),
-                  pair.thoughtB.siblings.map((n) => ({ name: n }))
-                )}
+                <ThoughtRelations
+                  parents={pair.thoughtB.parents.map((n) => ({ name: n }))}
+                  children={pair.thoughtB.children.map((n) => ({ name: n }))}
+                  jumps={pair.thoughtB.jumps.map((n) => ({ name: n }))}
+                  siblings={pair.thoughtB.siblings.map((n) => ({ name: n }))}
+                />
                 {pair.availability?.thoughtB?.graph === false && (
                   <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
                     Graph unavailable (fetch failed)
@@ -386,7 +319,7 @@ export function ComparisonModal({
                 <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
                   Attachments
                 </span>
-                {renderAttachments(pair.thoughtB.attachments)}
+                <ThoughtAttachments attachments={pair.thoughtB.attachments} />
               </div>
             </div>
           </div>
