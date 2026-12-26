@@ -1,6 +1,7 @@
 import type { TheBrainEndpoints } from '../endpoints.js';
 import { vi } from 'vitest';
 import { NavigationQueue } from './queue.js';
+import type { NavigationQueueOptions } from './types.js';
 import { deferred } from '@/test/deferred.js';
 
 export { deferred };
@@ -26,16 +27,7 @@ type NavigationQueueEndpoints = Pick<
   'getAppState' | 'openBrain' | 'activateThought'
 >;
 
-export function buildQueue(
-  endpoints: Endpoints,
-  options?: {
-    sleep?: (ms: number) => Promise<void>;
-    pollIntervalMs?: number;
-    tabReadyTimeoutMs?: number;
-    activationTimeoutMs?: number;
-    stateReadAttempts?: number;
-  }
-) {
+export function buildQueue(endpoints: Endpoints, options?: NavigationQueueOptions) {
   return new NavigationQueue(endpoints as unknown as NavigationQueueEndpoints, options);
 }
 

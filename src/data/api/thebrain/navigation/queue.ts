@@ -331,6 +331,7 @@ export class NavigationQueue {
       }
 
       // tab just appeared; activate the target thought now that it exists.
+      // `null` tab intentionally forces the activate path (no focused shortcut).
       return await this._activateInTab(null, brainId, thoughtId, snapshot, 'opened');
     } catch (err) {
       const message = errorMessage(err);

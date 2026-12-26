@@ -31,7 +31,7 @@ export function ComparisonModal({
     [rawPairs, activePairId]
   );
 
-  const { probeStatus, pendingSide, navDisabled, runProbe, setProbeStatus, openThought } =
+  const { probeStatus, pendingSide, navDisabled, retryProbe, openThought } =
     useComparisonNavigation({ pair, navQueue });
 
   // Slice A: wire Merge Preview button to open MergeModal (legacy parity)
@@ -133,7 +133,7 @@ export function ComparisonModal({
             <span>Open &amp; Activate unavailable</span>
             <span>— needs the TheBrain Local API (`/app/state` unreachable).</span>
             <button
-              onClick={() => void runProbe().then(setProbeStatus)}
+              onClick={() => void retryProbe()}
               className="underline underline-offset-4 hover:text-rose-200"
             >
               Retry

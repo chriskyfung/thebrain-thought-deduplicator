@@ -98,6 +98,14 @@ export function useComparisonNavigation({
     }
   }, [navQueue]);
 
+  // Runs the probe directly (bypassing the effect's cancellation guard) so the
+  // Retry button can refresh status on demand. Retries are intentionally
+  // unguarded — the user explicitly asked to re-check.
+  const retryProbe = React.useCallback(async () => {
+    const status = await runProbe();
+    setProbeStatus(status);
+  }, [runProbe]);
+
   React.useEffect(() => {
     let cancelled = false;
     runProbe()
@@ -144,5 +152,5 @@ export function useComparisonNavigation({
     [pair, navQueue]
   );
 
-  return { probeStatus, pendingSide, navDisabled, runProbe, setProbeStatus, openThought };
+  return { probeStatus, pendingSide, navDisabled, runProbe, retryProbe, openThought };
 }
