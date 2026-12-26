@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { FlaskConical, LoaderCircle, RefreshCw, Square } from 'lucide-react';
+import { FlaskConical, LoaderCircle, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -16,6 +16,7 @@ import { useConfigStore } from '@/state/configStore';
 import type { DiscoveryMode } from '@/domain/discovery/discovery.js';
 import { showNotification } from '@/lib/toast';
 import { useScanController } from './ScanControllerContext.js';
+import { BrainSelector } from './BrainSelector.js';
 
 const MODES: Array<{ value: DiscoveryMode; label: string }> = [
   { value: 'keyword', label: 'Keyword Search (Fast / Targeted)' },
@@ -150,64 +151,22 @@ export function ScanPanel() {
           </div>
         </div>
         <div className="space-y-3 text-xs">
-          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-950 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-semibold text-indigo-400 uppercase">
-                Brain A (Left)
-              </span>
-              <button
-                onClick={handleFetchBrains}
-                className="flex items-center gap-1 text-[10px] font-medium text-indigo-400 transition hover:text-indigo-300"
-                title="Fetch brains from API"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Fetch Brains</span>
-              </button>
-            </div>
-            <select
-              value={brainA.id}
-              onChange={(e) => handleBrainChange('A', e.target.value)}
-              className="w-full cursor-pointer rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="">Select Brain A...</option>
-              {orphanA && <option value={orphanA.id}>{orphanA.label || orphanA.id}</option>}
-              {availableBrains.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <div className="text-[10px] text-slate-500">{brainA.label}</div>
-          </div>
-          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-950 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-semibold text-teal-400 uppercase">
-                Brain B (Right)
-              </span>
-              <button
-                onClick={handleFetchBrains}
-                className="flex items-center gap-1 text-[10px] font-medium text-indigo-400 transition hover:text-indigo-300"
-                title="Fetch brains from API"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Fetch Brains</span>
-              </button>
-            </div>
-            <select
-              value={brainB.id}
-              onChange={(e) => handleBrainChange('B', e.target.value)}
-              className="w-full cursor-pointer rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
-            >
-              <option value="">Select Brain B...</option>
-              {orphanB && <option value={orphanB.id}>{orphanB.label || orphanB.id}</option>}
-              {availableBrains.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <div className="text-[10px] text-slate-500">{brainB.label}</div>
-          </div>
+          <BrainSelector
+            side="A"
+            brain={brainA}
+            orphan={orphanA}
+            availableBrains={availableBrains}
+            onChange={(value) => handleBrainChange('A', value)}
+            onFetch={handleFetchBrains}
+          />
+          <BrainSelector
+            side="B"
+            brain={brainB}
+            orphan={orphanB}
+            availableBrains={availableBrains}
+            onChange={(value) => handleBrainChange('B', value)}
+            onFetch={handleFetchBrains}
+          />
         </div>
       </div>
 
