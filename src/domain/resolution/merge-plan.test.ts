@@ -5,6 +5,8 @@ describe('buildMergePlan', () => {
   const pair = {
     id: 'pair-1',
     name: 'Test',
+    brainAId: 'brain-a',
+    brainBId: 'brain-b',
     status: 'pending' as const,
     matchFlags: {
       identical_name: true,

@@ -6,7 +6,7 @@ import { AppShell } from './AppShell';
 import { ScanPanel } from '@/features/scan/ScanPanel';
 import { ResultsList } from '@/features/results/ResultsList';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { NavigationQueue } from '@/data/api/thebrain/navigation.js';
+import { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
 import { createTheBrainClient } from '@/data/api/thebrain/client.js';
 import { ScanControllerProvider } from '@/features/scan/ScanControllerContext';
 import { useUIStore } from '@/state/uiStore';

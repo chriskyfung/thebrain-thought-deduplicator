@@ -3,45 +3,9 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { useDeleteThought } from './useDeleteThought';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
-import type { DuplicatePair, MatchFlags } from '@/domain/comparison/pair.js';
+import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
-const samplePair: DuplicatePair = {
-  id: 'pair-1',
-  name: 'Artificial Intelligence',
-  status: 'pending',
-  matchFlags: {
-    identical_name: true,
-    same_label: true,
-    same_note: false,
-    same_graph: false,
-    exact_all: false,
-    subset_match: false,
-    a_subset_of_b: false,
-    b_subset_of_a: false,
-  } as MatchFlags,
-  thoughtA: {
-    id: 'th-a-101',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-  thoughtB: {
-    id: 'th-b-201',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-};
+const samplePair = makeDuplicatePair();
 
 const { mockDeleteThought, mockShowNotification } = vi.hoisted(() => ({
   mockDeleteThought: vi.fn().mockResolvedValue({ success: true }),
