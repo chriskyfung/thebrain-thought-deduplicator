@@ -12,6 +12,7 @@ import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
 import { Button } from '@/components/ui/button';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
 import { Badge } from '@/components/ui/badge';
+import { OpenActivateButton } from './OpenActivateButton';
 
 function renderRelations(
   parents: Array<{ name: string }>,
@@ -327,15 +328,12 @@ export function ComparisonModal({
                 <h3 className="text-sm font-semibold text-slate-200">{config.brainA.label}</h3>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleOpenThought('A')}
+                <OpenActivateButton
+                  color="indigo"
                   disabled={navDisabled}
-                  aria-busy={pendingSide === 'A'}
-                  className="flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Open Brain & Activate Thought in TheBrain App"
-                >
-                  {pendingSide === 'A' ? 'Opening…' : 'Open & Activate'}
-                </button>
+                  pending={pendingSide === 'A'}
+                  onClick={() => handleOpenThought('A')}
+                />
                 <Button
                   onClick={() => deleteThought(pair, 'A', { onSuccess: onClose })}
                   variant="destructive-subtle"
@@ -420,15 +418,12 @@ export function ComparisonModal({
                 <h3 className="text-sm font-semibold text-slate-200">{config.brainB.label}</h3>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleOpenThought('B')}
+                <OpenActivateButton
+                  color="teal"
                   disabled={navDisabled}
-                  aria-busy={pendingSide === 'B'}
-                  className="flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Open Brain & Activate Thought in TheBrain App"
-                >
-                  {pendingSide === 'B' ? 'Opening…' : 'Open & Activate'}
-                </button>
+                  pending={pendingSide === 'B'}
+                  onClick={() => handleOpenThought('B')}
+                />
                 <Button
                   onClick={() => deleteThought(pair, 'B', { onSuccess: onClose })}
                   variant="destructive-subtle"
