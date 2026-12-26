@@ -334,6 +334,108 @@ describe('NavigationQueue', () => {
     expect(activateThought).not.toHaveBeenCalled();
   });
 
+  it('pre-open externally opened tab with different thought: skips openBrain, retries activation, reports not activated, no restore (foreground not on target)', async () => {
+    // Snapshot: foreground brainA/seed-thought, no tabs.
+    // Pre-open re-check: a brainB tab exists externally with old-thought-b (≠ target thoughtB).
+    // Activation never verifies thoughtB → error; foreground not on target so restore is skipped.
+    let phase = 0;
+    const snapshot = stateWithTabs('brainA', 'seed-thought', []);
+    const preOpen = stateWithTabs('brainA', 'seed-thought', [tab('brainB', 'old-thought-b')]);
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1) return Promise.resolve(snapshot); // snapshot read
+      if (phase === 2) return Promise.resolve(snapshot); // _findTab → no brainB tab → null
+      if (phase === 3) return Promise.resolve(preOpen); // preOpen re-check → tabJustOpened (diff thought)
+      // activation polls (_findTab inside _activateAndVerify): still brainA/old-thought-b
+      return Promise.resolve(preOpen);
+    });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
+    const result = await q.openAndNavigate('brainB', 'thoughtB');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('not activated');
+    // Tab already existed externally → openBrain must NOT be called.
+    expect(openBrain).not.toHaveBeenCalled();
+    // Activation attempted: initial + retry, both fail verification.
+    expect(activateThought).toHaveBeenCalledTimes(2);
+    expect(activateThought).toHaveBeenLastCalledWith('brainB', 'thoughtB');
+    // Foreground not on target brain → _restoreForeground skips (no yank).
+    const restoreCalls = activateThought.mock.calls.filter(
+      ([b, t]) => b === 'brainA' && t === 'seed-thought'
+    );
+    expect(restoreCalls.length).toBe(0);
+  });
+
+  it('opened tab activation failure: opens once, restores foreground, reports not activated', async () => {
+    // Snapshot: foreground brainA/seed-thought, no tabs.
+    // No tab initially → openBrain once → tab appears (brainB/thoughtB) → tab-ready.
+    // Activation never verifies thoughtB → error; foreground on target so restore attempted.
+    let phase = 0;
+    const snapshot = stateWithTabs('brainA', 'seed-thought', []);
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1) return Promise.resolve(snapshot); // snapshot read
+      if (phase === 2) return Promise.resolve(stateWithTabs('brainA', 'seed-thought', [])); // _findTab → null
+      if (phase === 3) return Promise.resolve({ tabs: [] }); // preOpen → no tab yet
+      if (phase === 4)
+        return Promise.resolve(stateWithTabs('brainB', 'thoughtB', [tab('brainB', 'thoughtB')])); // tab-ready → tab exists
+      // activation polls + restore check: foreground on target brainB, old thought
+      return Promise.resolve(
+        stateWithTabs('brainB', 'old-thought-b', [tab('brainB', 'old-thought-b')])
+      );
+    });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
+    const result = await q.openAndNavigate('brainB', 'thoughtB');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('not activated');
+    // Open exactly once — no retry-open.
+    expect(openBrain).toHaveBeenCalledTimes(1);
+    expect(openBrain).toHaveBeenCalledWith('brainB');
+    // Activation: initial + retry, both fail verification; then restore activation.
+    expect(activateThought).toHaveBeenCalledTimes(3);
+    const activationCalls = activateThought.mock.calls.filter(
+      ([b, t]) => b === 'brainB' && t === 'thoughtB'
+    );
+    expect(activationCalls.length).toBe(2);
+    // Foreground on target → best-effort restore attempted back to seed-thought.
+    const restoreCalls = activateThought.mock.calls.filter(
+      ([b, t]) => b === 'brainA' && t === 'seed-thought'
+    );
+    expect(restoreCalls.length).toBe(1);
+  });
+
+  it('tab-ready timeout after open: no activate, no restore, reports not ready', async () => {
+    // Snapshot: foreground brainA/seed-thought, no tabs.
+    // No tab ever appears → openBrain once → tab-ready poll times out → error.
+    // Code returns before _restoreForeground: no restore attempted.
+    let phase = 0;
+    const snapshot = stateWithTabs('brainA', 'seed-thought', []);
+    const empty = { tabs: [] };
+    const getAppState = vi.fn().mockImplementation(() => {
+      phase++;
+      if (phase === 1) return Promise.resolve(snapshot); // snapshot
+      if (phase === 2) return Promise.resolve(snapshot); // _findTab → null
+      if (phase === 3) return Promise.resolve(empty); // preOpen → no tab
+      // tab-ready poll: tab never appears → timeout
+      return Promise.resolve(empty);
+    });
+    const activateThought = vi.fn().mockResolvedValue(undefined);
+    const openBrain = vi.fn().mockResolvedValue(undefined);
+    const q = buildQueue({ getAppState, openBrain, activateThought }, fastOptions());
+    const result = await q.openAndNavigate('brainB', 'thoughtB');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('did not become ready');
+    expect(openBrain).toHaveBeenCalledTimes(1);
+    expect(activateThought).not.toHaveBeenCalled();
+    const restoreCalls = activateThought.mock.calls.filter(
+      ([b, t]) => b === 'brainA' && t === 'seed-thought'
+    );
+    expect(restoreCalls.length).toBe(0);
+  });
+
   // REGRESSION: a failed navigation must not wedge the queue for later clicks.
   it('recovers after activation failure so the next call still executes', async () => {
     const gate = deferred();
