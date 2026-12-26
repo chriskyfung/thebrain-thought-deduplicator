@@ -6,58 +6,12 @@ import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
 import { showNotification } from '@/lib/toast';
-import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/pair.js';
+import type { DuplicatePair, PairAvailability } from '@/domain/comparison/pair.js';
 import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
+import { deferred } from '@/test/deferred.js';
+import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
-function deferred() {
-  let resolve!: (value: unknown) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<unknown>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-const samplePair: DuplicatePair = {
-  id: 'pair-1',
-  name: 'Artificial Intelligence',
-  brainAId: 'brain-alpha-001',
-  brainBId: 'brain-beta-002',
-  status: 'pending',
-  matchFlags: {
-    identical_name: true,
-    same_label: true,
-    same_note: false,
-    same_graph: false,
-    exact_all: false,
-    subset_match: false,
-    a_subset_of_b: false,
-    b_subset_of_a: false,
-  } as MatchFlags,
-  thoughtA: {
-    id: 'th-a-101',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-  thoughtB: {
-    id: 'th-b-201',
-    name: 'Artificial Intelligence',
-    label: 'Core Tech',
-    note: 'AI notes',
-    parents: [],
-    children: [],
-    jumps: [],
-    siblings: [],
-    attachments: [],
-  },
-};
+const samplePair = makeDuplicatePair();
 
 vi.mock('@/features/scan/ScanControllerContext', () => ({
   useScanController: () => ({
