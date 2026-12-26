@@ -10,47 +10,19 @@ import type { DuplicatePair } from '@/domain/comparison/index.js';
 import type { ThoughtId } from '@/domain/thought/thought.js';
 import { createTheBrainClient } from '@/data/api/thebrain/index.js';
 import { inspectPair, computeAvailability, type DetailFailure } from './inspectPair.js';
+import {
+  savePreDemoSnapshot,
+  restorePreDemoSnapshot,
+  clearPreDemoSnapshot,
+} from './demoSnapshot.js';
 import { showNotification } from '@/lib/toast';
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
-import { useConfigStore, ConfigSchema, type Config } from '@/state/configStore';
+import { useConfigStore, type Config } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 
 const DEMO_BRAIN_A = { id: 'brain-alpha-001', name: 'Main Knowledge Base' };
 const DEMO_BRAIN_B = { id: 'brain-beta-002', name: 'Project Archives' };
-
-// Key under which the pre-demo config snapshot is stored in sessionStorage.
-// Demo mode temporarily overwrites the persisted config; this snapshot lets us
-// restore the user's real selection after a reload mid-demo.
-const PRE_DEMO_CONFIG_KEY = 'thebrain-pre-demo-config';
-
-function savePreDemoSnapshot(config: Config): void {
-  try {
-    sessionStorage.setItem(PRE_DEMO_CONFIG_KEY, JSON.stringify(config));
-  } catch {
-    // sessionStorage may be unavailable or quota-exceeded; best-effort only.
-  }
-}
-
-function restorePreDemoSnapshot(): Config | null {
-  try {
-    const raw = sessionStorage.getItem(PRE_DEMO_CONFIG_KEY);
-    if (!raw) return null;
-    const parsed = ConfigSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return null;
-    return parsed.data;
-  } catch {
-    return null;
-  }
-}
-
-function clearPreDemoSnapshot(): void {
-  try {
-    sessionStorage.removeItem(PRE_DEMO_CONFIG_KEY);
-  } catch {
-    // Best-effort only.
-  }
-}
 
 // Stops the demo worker, but never wedges demo-mode exit: if MSW's
 // `worker.stop()` does not settle within `timeoutMs`, proceed anyway. A
