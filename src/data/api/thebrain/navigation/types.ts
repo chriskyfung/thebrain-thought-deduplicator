@@ -8,3 +8,11 @@ export type NavigationResult =
 
 /** Outcome of probing whether /app/state is currently readable. */
 export type ProbeResult = { available: true } | { available: false; error: string };
+
+export interface NavigationQueueOptions {
+  sleep?: (ms: number) => Promise<void>;
+  pollIntervalMs?: number;
+  tabReadyTimeoutMs?: number;
+  activationTimeoutMs?: number;
+  stateReadAttempts?: number;
+}

@@ -1,9 +1,9 @@
 import type { TheBrainEndpoints } from '../endpoints.js';
 import type { AppStateTabResponse } from '../client.js';
-import type { NavigationResult, ProbeResult } from './types.js';
+import type { NavigationResult, ProbeResult, NavigationQueueOptions } from './types.js';
 import { idsEqual, normalizeId } from './ids.js';
 import { parseAppState, type ParsedAppState } from './appState.js';
-import { pollUntil } from './poll.js';
+import { pollUntil, defaultSleep } from './poll.js';
 import { errorMessage } from '@/lib/errorMessage.js';
 
 /**
@@ -41,16 +41,9 @@ export class NavigationQueue {
       TheBrainEndpoints,
       'getAppState' | 'openBrain' | 'activateThought'
     >,
-    options: {
-      sleep?: (ms: number) => Promise<void>;
-      pollIntervalMs?: number;
-      tabReadyTimeoutMs?: number;
-      activationTimeoutMs?: number;
-      stateReadAttempts?: number;
-    } = {}
+    options: NavigationQueueOptions = {}
   ) {
-    this.sleep =
-      options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.sleep = options.sleep ?? defaultSleep;
     this.pollIntervalMs = options.pollIntervalMs ?? 200;
     this.tabReadyTimeoutMs = options.tabReadyTimeoutMs ?? 10_000;
     this.activationTimeoutMs = options.activationTimeoutMs ?? 5_000;

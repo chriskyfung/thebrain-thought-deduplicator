@@ -6,9 +6,8 @@ export function normalizeId(id: string | null | undefined): string {
 }
 
 export function idsEqual(a: string | null | undefined, b: string | null | undefined): boolean {
-  const normalize = (v: string | null | undefined): string | null =>
-    v == null ? null : String(v).trim().toLowerCase();
-  const na = normalize(a);
-  const nb = normalize(b);
-  return na !== null && na === nb;
+  // null/undefined never equal anything (including each other); matches the
+  // pinned semantics in ids.test.ts.
+  if (a == null || b == null) return false;
+  return normalizeId(a) === normalizeId(b);
 }

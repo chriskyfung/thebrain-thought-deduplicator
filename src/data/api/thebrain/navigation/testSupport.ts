@@ -21,7 +21,7 @@ export function makeEndpoints(
 
 export type Endpoints = ReturnType<typeof makeEndpoints>;
 
-export type NavigationQueueEndpoints = Pick<
+type NavigationQueueEndpoints = Pick<
   TheBrainEndpoints,
   'getAppState' | 'openBrain' | 'activateThought'
 >;
