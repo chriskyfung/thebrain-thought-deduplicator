@@ -9,9 +9,7 @@ import { Columns, X, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
 import { Badge } from '@/components/ui/badge';
-import { OpenActivateButton } from './OpenActivateButton';
-import { ThoughtAttachments } from './ThoughtAttachments';
-import { ThoughtRelations } from './ThoughtRelations';
+import { ThoughtPanel } from './ThoughtPanel';
 import { useComparisonNavigation } from './useComparisonNavigation';
 
 export function ComparisonModal({
@@ -144,185 +142,27 @@ export function ComparisonModal({
         )}
 
         <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto bg-slate-950/50 p-6 md:grid-cols-2">
-          <div className="flex flex-col space-y-4 rounded-xl border border-indigo-500/30 bg-slate-900/80 p-5 text-left">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <span className="block font-mono text-[10px] tracking-wider text-indigo-400 uppercase">
-                  Brain A
-                </span>
-                <h3 className="text-sm font-semibold text-slate-200">{config.brainA.label}</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <OpenActivateButton
-                  color="indigo"
-                  disabled={navDisabled}
-                  pending={pendingSide === 'A'}
-                  onClick={() => openThought('A')}
-                />
-                <Button
-                  onClick={() => deleteThought(pair, 'A', { onSuccess: onClose })}
-                  variant="destructive-subtle"
-                  size="sm"
-                  className="h-auto px-2.5 py-1 text-xs"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete This
-                </Button>
-              </div>
-            </div>
+          <ThoughtPanel
+            side="A"
+            brainLabel={config.brainA.label}
+            thought={pair.thoughtA}
+            availability={pair.availability?.thoughtA}
+            navDisabled={navDisabled}
+            pending={pendingSide === 'A'}
+            onOpen={() => openThought('A')}
+            onDelete={() => deleteThought(pair, 'A', { onSuccess: onClose })}
+          />
 
-            <div className="flex-1 space-y-3">
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Thought ID
-                </span>
-                <p className="font-mono text-xs text-slate-300 select-all">{pair.thoughtA.id}</p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                    Name
-                  </span>
-                  <p className="text-xs font-medium text-slate-200">{pair.thoughtA.name}</p>
-                </div>
-                <div>
-                  <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                    Label
-                  </span>
-                  <p className="text-xs text-slate-300">{pair.thoughtA.label || 'None'}</p>
-                </div>
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Note Content
-                </span>
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-300">
-                  {pair.thoughtA.note || 'No note content.'}
-                </div>
-                {pair.availability?.thoughtA?.note === false && (
-                  <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
-                    Note unavailable (fetch failed)
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Links & Related Thoughts
-                </span>
-                <ThoughtRelations
-                  parents={pair.thoughtA.parents.map((n) => ({ name: n }))}
-                  children={pair.thoughtA.children.map((n) => ({ name: n }))}
-                  jumps={pair.thoughtA.jumps.map((n) => ({ name: n }))}
-                  siblings={pair.thoughtA.siblings.map((n) => ({ name: n }))}
-                />
-                {pair.availability?.thoughtA?.graph === false && (
-                  <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
-                    Graph unavailable (fetch failed)
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Attachments
-                </span>
-                <ThoughtAttachments attachments={pair.thoughtA.attachments} />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col space-y-4 rounded-xl border border-teal-500/30 bg-slate-900/80 p-5 text-left">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <span className="block font-mono text-[10px] tracking-wider text-teal-400 uppercase">
-                  Brain B
-                </span>
-                <h3 className="text-sm font-semibold text-slate-200">{config.brainB.label}</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <OpenActivateButton
-                  color="teal"
-                  disabled={navDisabled}
-                  pending={pendingSide === 'B'}
-                  onClick={() => openThought('B')}
-                />
-                <Button
-                  onClick={() => deleteThought(pair, 'B', { onSuccess: onClose })}
-                  variant="destructive-subtle"
-                  size="sm"
-                  className="h-auto px-2.5 py-1 text-xs"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete This
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-3">
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Thought ID
-                </span>
-                <p className="font-mono text-xs text-slate-300 select-all">{pair.thoughtB.id}</p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                    Name
-                  </span>
-                  <p className="text-xs font-medium text-slate-200">{pair.thoughtB.name}</p>
-                </div>
-                <div>
-                  <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                    Label
-                  </span>
-                  <p className="text-xs text-slate-300">{pair.thoughtB.label || 'None'}</p>
-                </div>
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Note Content
-                </span>
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-300">
-                  {pair.thoughtB.note || 'No note content.'}
-                </div>
-                {pair.availability?.thoughtB?.note === false && (
-                  <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
-                    Note unavailable (fetch failed)
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Links & Related Thoughts
-                </span>
-                <ThoughtRelations
-                  parents={pair.thoughtB.parents.map((n) => ({ name: n }))}
-                  children={pair.thoughtB.children.map((n) => ({ name: n }))}
-                  jumps={pair.thoughtB.jumps.map((n) => ({ name: n }))}
-                  siblings={pair.thoughtB.siblings.map((n) => ({ name: n }))}
-                />
-                {pair.availability?.thoughtB?.graph === false && (
-                  <span className="mt-1.5 inline-block font-mono text-xs text-rose-400">
-                    Graph unavailable (fetch failed)
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <span className="mb-1 block font-mono text-[10px] text-slate-500 uppercase">
-                  Attachments
-                </span>
-                <ThoughtAttachments attachments={pair.thoughtB.attachments} />
-              </div>
-            </div>
-          </div>
+          <ThoughtPanel
+            side="B"
+            brainLabel={config.brainB.label}
+            thought={pair.thoughtB}
+            availability={pair.availability?.thoughtB}
+            navDisabled={navDisabled}
+            pending={pendingSide === 'B'}
+            onOpen={() => openThought('B')}
+            onDelete={() => deleteThought(pair, 'B', { onSuccess: onClose })}
+          />
         </div>
 
         <div className="flex shrink-0 items-center justify-between border-t border-slate-800 bg-slate-900 p-4 text-xs">
