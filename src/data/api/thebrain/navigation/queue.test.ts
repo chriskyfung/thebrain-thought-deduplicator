@@ -1,6 +1,6 @@
-import type { TheBrainEndpoints } from './endpoints.js';
+import type { TheBrainEndpoints } from '../endpoints.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NavigationQueue } from './navigation.js';
+import { NavigationQueue } from './index.js';
 
 function deferred() {
   let resolve!: (value: unknown) => void;

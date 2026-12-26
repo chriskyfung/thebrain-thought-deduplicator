@@ -7,7 +7,7 @@ import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
 import { showNotification } from '@/lib/toast';
 import type { DuplicatePair, MatchFlags, PairAvailability } from '@/domain/comparison/pair.js';
-import type { NavigationQueue } from '@/data/api/thebrain/navigation.js';
+import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
 
 function deferred() {
   let resolve!: (value: unknown) => void;

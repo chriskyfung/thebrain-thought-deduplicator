@@ -7,7 +7,7 @@ import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
 import { showNotification } from '@/lib/toast';
 import { Columns, X, Trash2 } from 'lucide-react';
-import type { NavigationQueue } from '@/data/api/thebrain/navigation.js';
+import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
 import { Button } from '@/components/ui/button';
 import { useDeleteThought } from '@/features/results/useDeleteThought';
 import { Badge } from '@/components/ui/badge';

@@ -1,53 +1,10 @@
-import type { TheBrainEndpoints } from './endpoints.js';
-import type { AppStateResponse, AppStateTabResponse } from './client.js';
-
-export type NavigationResult =
-  | {
-      ok: true;
-      action: 'already-active' | 'focused' | 'activated' | 'opened';
-      foregroundRestored?: boolean;
-    }
-  | { ok: false; error: string };
-
-interface ParsedAppState {
-  tabs: AppStateTabResponse[];
-  currentBrainId: string | null;
-  activeThoughtId: string | null;
-}
-
-interface NavigationQueueOptions {
-  sleep?: (ms: number) => Promise<void>;
-  pollIntervalMs?: number;
-  tabReadyTimeoutMs?: number;
-  activationTimeoutMs?: number;
-  stateReadAttempts?: number;
-}
-
-/** Normalize brain/thought ids before comparing (UUIDs can differ by case/whitespace). */
-function idsEqual(a: string | null | undefined, b: string | null | undefined): boolean {
-  const normalize = (v: string | null | undefined): string | null =>
-    v == null ? null : String(v).trim().toLowerCase();
-  const na = normalize(a);
-  const nb = normalize(b);
-  return na !== null && na === nb;
-}
-
-function normalizeId(id: string | null | undefined): string {
-  return String(id ?? '')
-    .trim()
-    .toLowerCase();
-}
-
-/** Outcome of probing whether /app/state is currently readable. */
-export type ProbeResult = { available: true } | { available: false; error: string };
-
-function isUsableTab(tab: unknown): tab is AppStateTabResponse {
-  return (
-    typeof tab === 'object' &&
-    tab !== null &&
-    typeof (tab as Record<string, unknown>)['brainId'] === 'string'
-  );
-}
+import type { TheBrainEndpoints } from '../endpoints.js';
+import type { AppStateTabResponse } from '../client.js';
+import type { NavigationResult, ProbeResult } from './types.js';
+import { idsEqual, normalizeId } from './ids.js';
+import { parseAppState, type ParsedAppState } from './appState.js';
+import { pollUntil } from './poll.js';
+import { errorMessage } from '@/lib/errorMessage.js';
 
 /**
  * Build a successful navigation result. `foregroundRestored` is `true` only
@@ -63,27 +20,6 @@ function navigationResult(
     : foregroundRestored === false
       ? { ok: true, action, foregroundRestored: false }
       : { ok: true, action };
-}
-
-/**
- * Parse /app/state into a navigable model. Returns null when the payload is
- * unreadable (network down, wrong key, Cloud API 404, malformed body) so
- * callers can fail closed instead of guessing.
- */
-function parseAppState(raw: unknown): ParsedAppState | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const state = raw as Partial<AppStateResponse>;
-  const tabsRaw = state.tabs;
-  let tabs: AppStateTabResponse[] = [];
-  if (tabsRaw !== null && tabsRaw !== undefined) {
-    if (!Array.isArray(tabsRaw)) return null;
-    tabs = tabsRaw.filter(isUsableTab);
-  }
-  return {
-    tabs,
-    currentBrainId: state.currentBrainId ?? null,
-    activeThoughtId: state.activeThoughtId ?? null,
-  };
 }
 
 export class NavigationQueue {
@@ -105,7 +41,13 @@ export class NavigationQueue {
       TheBrainEndpoints,
       'getAppState' | 'openBrain' | 'activateThought'
     >,
-    options: NavigationQueueOptions = {}
+    options: {
+      sleep?: (ms: number) => Promise<void>;
+      pollIntervalMs?: number;
+      tabReadyTimeoutMs?: number;
+      activationTimeoutMs?: number;
+      stateReadAttempts?: number;
+    } = {}
   ) {
     this.sleep =
       options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -151,8 +93,7 @@ export class NavigationQueue {
       }
       return { available: true };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return { available: false, error: message };
+      return { available: false, error: errorMessage(err) };
     }
   }
 
@@ -187,17 +128,12 @@ export class NavigationQueue {
     timeoutMs: number,
     label: string
   ): Promise<boolean> {
-    const deadline = Date.now() + Math.max(0, timeoutMs);
-    while (Date.now() < deadline) {
-      try {
-        if (await condition()) return true;
-      } catch (err) {
-        // Transient read failure during polling = not ready yet; keep waiting.
-        console.warn(`Navigation poll (${label}) skipped a read:`, err);
-      }
-      await this.sleep(this.pollIntervalMs);
-    }
-    return false;
+    return pollUntil(condition, {
+      timeoutMs,
+      intervalMs: this.pollIntervalMs,
+      sleep: this.sleep,
+      label,
+    });
   }
 
   /**
@@ -377,7 +313,7 @@ export class NavigationQueue {
       try {
         await this.endpoints.openBrain(brainId);
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = errorMessage(err);
         console.error('openBrain failed:', err);
         if (snapshot) await this._restoreForeground(snapshot, brainId);
         return { ok: false, error: `Could not open brain in TheBrain app: ${message}` };
@@ -404,7 +340,7 @@ export class NavigationQueue {
       // tab just appeared; activate the target thought now that it exists.
       return await this._activateInTab(null, brainId, thoughtId, snapshot, 'opened');
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       console.error('Navigation queue execution error:', err);
       if (snapshot) await this._restoreForeground(snapshot, brainId);
       return { ok: false, error: message };
