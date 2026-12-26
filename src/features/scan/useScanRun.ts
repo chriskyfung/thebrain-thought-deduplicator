@@ -34,7 +34,7 @@ export interface ScanFormValues {
   sweepDelay: number;
   sweepMaxResults: number;
   batchCharset: string;
-  isDemoActive: boolean;
+  isDemoActive: () => boolean;
 }
 
 export function useScanRun(form: ScanFormValues) {
@@ -61,8 +61,8 @@ export function useScanRun(form: ScanFormValues) {
       const strategy = STRATEGY_REGISTRY[m];
       const { config: currentConfig } = useConfigStore.getState();
       const client = createTheBrainClient({
-        baseUrl: form.isDemoActive ? DEMO_BASE_URL : currentConfig.baseUrl,
-        apiKey: form.isDemoActive ? '' : currentConfig.apiKey,
+        baseUrl: form.isDemoActive() ? DEMO_BASE_URL : currentConfig.baseUrl,
+        apiKey: form.isDemoActive() ? '' : currentConfig.apiKey,
       });
 
       const result = await strategy.run({
