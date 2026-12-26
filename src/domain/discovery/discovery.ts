@@ -5,7 +5,7 @@ export interface CandidatePair {
   itemB: { sourceThought: { id: string; name: string; cleanedUpName?: string } };
 }
 
-export interface HarvestResult {
+interface HarvestResult {
   pairs: CandidatePair[];
   countA: number;
   countB: number;
