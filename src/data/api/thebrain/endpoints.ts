@@ -1,5 +1,4 @@
-import type { TheBrainClientOptions } from './client.js';
-import { createTheBrainClient } from './client.js';
+import type { createTheBrainClient } from './client.js';
 
 export interface TheBrainEndpoints {
   getAppState: ReturnType<typeof createTheBrainClient>['getAppState'];
@@ -10,8 +9,4 @@ export interface TheBrainEndpoints {
   fetchThoughtNote: ReturnType<typeof createTheBrainClient>['fetchThoughtNote'];
   searchThoughts: ReturnType<typeof createTheBrainClient>['searchThoughts'];
   deleteThought: ReturnType<typeof createTheBrainClient>['deleteThought'];
-}
-
-export function createEndpoints(options: TheBrainClientOptions): TheBrainEndpoints {
-  return createTheBrainClient(options);
 }
