@@ -14,12 +14,23 @@ interface OpenActivateButtonProps {
 
 /** Small "Open & Activate" trigger button shared by both comparison sides. */
 export function OpenActivateButton({ color, disabled, pending, onClick }: OpenActivateButtonProps) {
+  // Static, complete Tailwind tokens so the scanner emits each color's
+  // border/bg/text/hover classes. Dynamic interpolation (e.g. `bg-${color}-600/20`)
+  // is invisible to Tailwind's extractor and was dropping the teal rules in
+  // production CSS; keep these exact strings, including disabled:cursor-not-allowed
+  // / disabled:opacity-50 which existing test selectors rely on.
+  const ACCENT_CLASSES: Record<OpenActivateColor, string> = {
+    indigo:
+      'flex items-center gap-1.5 rounded border border-indigo-500/30 bg-indigo-600/20 px-2.5 py-1 text-xs text-indigo-300 transition hover:bg-indigo-600/30 disabled:cursor-not-allowed disabled:opacity-50',
+    teal: 'flex items-center gap-1.5 rounded border border-teal-500/30 bg-teal-600/20 px-2.5 py-1 text-xs text-teal-300 transition hover:bg-teal-600/30 disabled:cursor-not-allowed disabled:opacity-50',
+  };
+
   return (
     <button
       onClick={onClick}
       disabled={disabled}
       aria-busy={pending}
-      className={`flex items-center gap-1.5 rounded border border-${color}-500/30 bg-${color}-600/20 px-2.5 py-1 text-xs text-${color}-300 transition hover:bg-${color}-600/30 disabled:cursor-not-allowed disabled:opacity-50`}
+      className={ACCENT_CLASSES[color]}
       title="Open Brain & Activate Thought in TheBrain App"
     >
       {pending ? 'Opening…' : 'Open & Activate'}

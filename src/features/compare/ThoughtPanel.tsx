@@ -33,23 +33,32 @@ export function ThoughtPanel({
   onOpen,
   onDelete,
 }: ThoughtPanelProps) {
-  const accent = side === 'A' ? 'indigo' : 'teal';
+  // Static, complete Tailwind tokens so the scanner emits each accent color's
+  // panel border and label text classes. Dynamic interpolation
+  // (e.g. `border-${accent}-500/30`) is invisible to Tailwind's extractor.
+  const PANEL_CLASSES: Record<ThoughtPanelSide, string> = {
+    A: 'flex flex-col space-y-4 rounded-xl border border-indigo-500/30 bg-slate-900/80 p-5 text-left',
+    B: 'flex flex-col space-y-4 rounded-xl border border-teal-500/30 bg-slate-900/80 p-5 text-left',
+  };
+  const LABEL_CLASSES: Record<ThoughtPanelSide, string> = {
+    A: 'block font-mono text-[10px] tracking-wider text-indigo-400 uppercase',
+    B: 'block font-mono text-[10px] tracking-wider text-teal-400 uppercase',
+  };
+  const SIDE_COLOR: Record<ThoughtPanelSide, 'indigo' | 'teal'> = {
+    A: 'indigo',
+    B: 'teal',
+  };
+
   return (
-    <div
-      className={`flex flex-col space-y-4 rounded-xl border border-${accent}-500/30 bg-slate-900/80 p-5 text-left`}
-    >
+    <div className={PANEL_CLASSES[side]}>
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <span
-            className={`block font-mono text-[10px] tracking-wider text-${accent}-400 uppercase`}
-          >
-            Brain {side}
-          </span>
+          <span className={LABEL_CLASSES[side]}>Brain {side}</span>
           <h3 className="text-sm font-semibold text-slate-200">{brainLabel}</h3>
         </div>
         <div className="flex items-center gap-2">
           <OpenActivateButton
-            color={accent}
+            color={SIDE_COLOR[side]}
             disabled={navDisabled}
             pending={pending}
             onClick={onOpen}
