@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { navigationToastFor } from './useComparisonNavigation.js';
 
-const result = (action: NavigationToastResult['action'], foregroundRestored?: boolean) =>
-  ({ ok: true, action, foregroundRestored }) as const;
-
-type NavigationToastResult = { ok: true; action: string; foregroundRestored?: boolean };
+const result = (
+  action: 'already-active' | 'focused' | 'activated' | 'opened',
+  foregroundRestored?: boolean
+) => ({ ok: true, action, foregroundRestored }) as const;
 
 describe('navigationToastFor', () => {
   it('already-active: info toast, ignores restore suffix', () => {
@@ -67,7 +67,11 @@ describe('navigationToastFor', () => {
   });
 
   it('unknown action: falls back to Thought Activated success toast', () => {
-    const toast = navigationToastFor(result('weird'), 'Artificial Intelligence', 'Brain A');
+    const toast = navigationToastFor(
+      result('weird' as 'already-active' | 'focused' | 'activated' | 'opened'),
+      'Artificial Intelligence',
+      'Brain A'
+    );
     expect(toast.title).toBe('Thought Activated');
     expect(toast.message).toBe('Navigated to Artificial Intelligence in Brain A.');
     expect(toast.type).toBe('success');

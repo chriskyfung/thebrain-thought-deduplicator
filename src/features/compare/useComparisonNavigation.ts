@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
+import type { NavigationQueue, NavigationResult } from '@/data/api/thebrain/navigation/index.js';
 import type { DuplicatePair } from '@/domain/comparison/pair.js';
 import { errorMessage } from '@/lib/errorMessage.js';
 import { showNotification } from '@/lib/toast';
@@ -19,7 +19,7 @@ export interface NavigationToast {
  * tones (focused = info, already-active ignores the restore suffix).
  */
 export function navigationToastFor(
-  result: { ok: true; action: string; foregroundRestored?: boolean },
+  result: Extract<NavigationResult, { ok: true }>,
   name: string,
   sideLabel: string
 ): NavigationToast {
