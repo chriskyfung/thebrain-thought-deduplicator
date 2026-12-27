@@ -18,6 +18,14 @@ import { showNotification } from '@/lib/toast';
 import { useScanController } from './ScanControllerContext.js';
 import { BrainSelector } from './BrainSelector.js';
 
+// Shared field styling so every input/select/label uses one source of truth.
+// Kept private: these constants are only consumed within this file.
+const FIELD_LABEL_CLASS = 'mb-1 block font-mono text-[10px] text-slate-400 uppercase';
+const FIELD_INPUT_CLASS =
+  'w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none';
+const FIELD_SELECT_CLASS =
+  'w-full cursor-pointer rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none';
+
 const MODES: Array<{ value: DiscoveryMode; label: string }> = [
   { value: 'keyword', label: 'Keyword Search (Fast / Targeted)' },
   { value: 'bfs', label: 'Graph Traversal BFS (Deep Linked)' },
@@ -172,14 +180,11 @@ export function ScanPanel() {
 
       <div className="mt-3 space-y-2 border-t border-slate-800 p-4 pt-3">
         <div>
-          <label
-            className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-            htmlFor="discovery-mode-select"
-          >
+          <label className={FIELD_LABEL_CLASS} htmlFor="discovery-mode-select">
             Discovery Strategy
           </label>
           <Select value={mode} onValueChange={(v) => setMode(v as DiscoveryMode)}>
-            <SelectTrigger className="w-full cursor-pointer rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none">
+            <SelectTrigger className={FIELD_SELECT_CLASS}>
               <SelectValue placeholder="Select strategy" />
             </SelectTrigger>
             <SelectContent className="border border-slate-800 bg-slate-950 text-slate-200">
@@ -198,29 +203,23 @@ export function ScanPanel() {
 
         {isKeyword && (
           <div className="strategy-cfg space-y-2">
-            <label
-              className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-              htmlFor="keyword-input"
-            >
+            <label className={FIELD_LABEL_CLASS} htmlFor="keyword-input">
               Target Keyword
             </label>
             <input
               id="keyword-input"
-              className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+              className={FIELD_INPUT_CLASS}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter keyword..."
             />
-            <label
-              className="mt-2 mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-              htmlFor="max-results-input"
-            >
+            <label className={`mt-2 ${FIELD_LABEL_CLASS}`} htmlFor="max-results-input">
               Max Results
             </label>
             <input
               id="max-results-input"
               type="number"
-              className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+              className={FIELD_INPUT_CLASS}
               value={maxResults}
               onChange={(e) => setMaxResults(parseInt(e.target.value) || 100)}
             />
@@ -254,45 +253,36 @@ export function ScanPanel() {
 
         {isSweep && (
           <div className="strategy-cfg space-y-2">
-            <label
-              className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-              htmlFor="sweep-charset-input"
-            >
+            <label className={FIELD_LABEL_CLASS} htmlFor="sweep-charset-input">
               Sweep Charset
             </label>
             <input
               id="sweep-charset-input"
-              className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+              className={FIELD_INPUT_CLASS}
               value={sweepCharset}
               onChange={(e) => setSweepCharset(e.target.value)}
             />
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label
-                  className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-                  htmlFor="sweep-delay-input"
-                >
+                <label className={FIELD_LABEL_CLASS} htmlFor="sweep-delay-input">
                   Delay / Request (ms)
                 </label>
                 <input
                   id="sweep-delay-input"
                   type="number"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                  className={FIELD_INPUT_CLASS}
                   value={sweepDelay}
                   onChange={(e) => setSweepDelay(parseInt(e.target.value) || 0)}
                 />
               </div>
               <div>
-                <label
-                  className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-                  htmlFor="sweep-max-results-input"
-                >
+                <label className={FIELD_LABEL_CLASS} htmlFor="sweep-max-results-input">
                   Max / Request
                 </label>
                 <input
                   id="sweep-max-results-input"
                   type="number"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                  className={FIELD_INPUT_CLASS}
                   value={sweepMaxResults}
                   onChange={(e) => setSweepMaxResults(parseInt(e.target.value) || 100)}
                   min="1"
@@ -305,24 +295,15 @@ export function ScanPanel() {
         {isBatch && (
           <div className="strategy-cfg space-y-2">
             <div>
-              <label
-                className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-                htmlFor="batch-match-mode-input"
-              >
+              <label className={FIELD_LABEL_CLASS} htmlFor="batch-match-mode-input">
                 Match Mode
               </label>
-              <select
-                id="batch-match-mode-input"
-                className="w-full cursor-pointer rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-              >
+              <select id="batch-match-mode-input" className={FIELD_SELECT_CLASS}>
                 <option value="exact">Exact Name Match (Search + Filter)</option>
               </select>
             </div>
             <div>
-              <label
-                className="mb-1 block font-mono text-[10px] text-slate-400 uppercase"
-                htmlFor="batch-charset-input"
-              >
+              <label className={FIELD_LABEL_CLASS} htmlFor="batch-charset-input">
                 Seed Harvest Charset (Brain A)
               </label>
               <input
