@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": ["src/main.tsx", "src/test/setup.ts", "scripts/serve.mjs"],
-  "ignore": ["src/components/ui/*"],
+  "ignore": ["src/components/ui/*", "public/mockServiceWorker.js"],
   "ignoreDependencies": ["react", "react-dom"],
   "ignoreBinaries": [
     "vite",
