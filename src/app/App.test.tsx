@@ -133,6 +133,21 @@ describe('App lazy modals', () => {
     expect(screen.getByText('Merge Strategy Preview')).toBeDefined();
   });
 
+  it('reflects demo mode in the demo toggle', async () => {
+    const { App, useUIStore, useConfigStore } = await loadAppModules();
+    useUIStore.setState({ isDemoActive: true });
+    useConfigStore.setState({
+      config: {
+        ...defaultConfig,
+        baseUrl: 'http://[IP_ADDRESS]:9999/api',
+        apiKey: 'sentinel-key',
+      },
+    });
+    await renderApp(<App />);
+
+    expect(screen.getByRole('button', { name: /Disable Demo Mode/ })).toBeDefined();
+  });
+
   it('shows ModalLoadingFallback while a lazy modal chunk is loading', async () => {
     let resolveModal!: (mod: { ConfigModal: () => React.ReactNode }) => void;
     vi.doMock(

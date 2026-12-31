@@ -7,7 +7,7 @@ import { ScanPanel } from '@/features/scan/ScanPanel';
 import { ResultsList } from '@/features/results/ResultsList';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { NavigationQueue } from '@/data/api/thebrain/navigation/index.js';
-import { createTheBrainClient } from '@/data/api/thebrain/index.js';
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
 import { ScanControllerProvider } from '@/features/scan/ScanControllerContext';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
@@ -53,12 +53,20 @@ export function App() {
     onConfirm,
     setConfirmModal,
   } = useUIStore();
-  const { config } = useConfigStore();
+  const baseUrl = useConfigStore((state) => state.config.baseUrl);
+  const apiKey = useConfigStore((state) => state.config.apiKey);
+  const isDemoActive = useUIStore((state) => state.isDemoActive);
 
-  // Instantiate the Brain API client once
+  // Instantiate the Brain API client once. Rebuilt when demo toggles or the
+  // configured endpoint/key changes so navigation routes through
+  // DEMO_BASE_URL while demo is active.
   const client = React.useMemo(
-    () => createTheBrainClient({ baseUrl: config?.baseUrl ?? '', apiKey: config?.apiKey ?? '' }),
-    [config?.baseUrl, config?.apiKey]
+    () =>
+      createTheBrainClientForMode({
+        config: { baseUrl, apiKey },
+        isDemoActive,
+      }),
+    [baseUrl, apiKey, isDemoActive]
   );
 
   const { getAppState, openBrain, activateThought } = client;

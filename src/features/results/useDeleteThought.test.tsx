@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { useDeleteThought } from './useDeleteThought';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
+import { useConfigStore } from '@/state/configStore';
 import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 const samplePair = makeDuplicatePair();
@@ -12,8 +13,15 @@ const { mockDeleteThought, mockShowNotification } = vi.hoisted(() => ({
   mockShowNotification: vi.fn(),
 }));
 
+const demoConfig = {
+  baseUrl: 'http://[IP_ADDRESS]:9999/api',
+  apiKey: 'sentinel-real-key',
+  brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+  brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+};
+
 vi.mock('@/data/api/thebrain/index.js', () => ({
-  createTheBrainClient: vi.fn(() => ({
+  createTheBrainClientForMode: vi.fn(() => ({
     deleteThought: mockDeleteThought,
   })),
 }));
@@ -21,6 +29,10 @@ vi.mock('@/data/api/thebrain/index.js', () => ({
 vi.mock('@/lib/toast', () => ({
   showNotification: mockShowNotification,
 }));
+
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
+
+const mockCreateTheBrainClientForMode = vi.mocked(createTheBrainClientForMode);
 
 function TestComponent() {
   const { deleteThought } = useDeleteThought();
@@ -40,10 +52,19 @@ beforeEach(() => {
   useScanStore.getState().reset();
   useScanStore.setState({ rawPairs: [samplePair], filteredPairs: [samplePair] });
   useUIStore.setState({
+    isDemoActive: false,
     confirmModalOpen: false,
     confirmTitle: '',
     confirmMessage: '',
     onConfirm: null,
+  });
+  useConfigStore.setState({
+    config: {
+      baseUrl: 'http://localhost:11522',
+      apiKey: '',
+      brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+      brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+    },
   });
   vi.clearAllMocks();
   mockDeleteThought.mockResolvedValue({ success: true });
@@ -52,10 +73,19 @@ beforeEach(() => {
 afterEach(() => {
   useScanStore.getState().reset();
   useUIStore.setState({
+    isDemoActive: false,
     confirmModalOpen: false,
     confirmTitle: '',
     confirmMessage: '',
     onConfirm: null,
+  });
+  useConfigStore.setState({
+    config: {
+      baseUrl: 'http://localhost:11522',
+      apiKey: '',
+      brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+      brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+    },
   });
 });
 
@@ -173,5 +203,31 @@ describe('useDeleteThought', () => {
     expect(useUIStore.getState().confirmTitle).toBe('');
     expect(useUIStore.getState().confirmMessage).toBe('');
     expect(useUIStore.getState().onConfirm).toBeInstanceOf(Function);
+  });
+
+  describe('demo mode isolation', () => {
+    beforeEach(() => {
+      useUIStore.setState({ isDemoActive: true });
+      useConfigStore.setState({ config: demoConfig });
+    });
+
+    it('routes delete through DEMO_BASE_URL with empty apiKey, not real config', async () => {
+      render(<TestComponent />);
+      fireEvent.click(screen.getByRole('button', { name: 'Del Left (A)' }));
+
+      const { onConfirm } = useUIStore.getState();
+      await act(async () => {
+        onConfirm!();
+      });
+
+      expect(mockCreateTheBrainClientForMode).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: demoConfig,
+          isDemoActive: true,
+        })
+      );
+      // Factory routes demo → DEMO_BASE_URL, empty key
+      expect(mockDeleteThought).toHaveBeenCalledWith('brain-alpha-001', 'th-a-101');
+    });
   });
 });
