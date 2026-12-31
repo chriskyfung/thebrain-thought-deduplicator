@@ -1,8 +1,10 @@
 import { persist } from 'zustand/middleware';
 import { create } from 'zustand';
 import { z } from 'zod';
-import { createTheBrainClient } from '@/data/api/thebrain/index.js';
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
+import { resolveClientOptions } from '@/data/api/thebrain/resolveClientOptions.js';
 import { DEFAULT_API_BASE_URL, LEGACY_API_BASE_URLS, env } from '@/lib/env.js';
+import { useUIStore } from '@/state/uiStore.js';
 
 // Ephemeral timer handle for periodic API health checks.
 // Not persisted — rebuilt on mount via startApiPolling.
@@ -122,11 +124,11 @@ export const useConfigStore = create<ConfigState>()(
       // See commit 7741a58 (reverted here): wiping config here destroyed the
       // persisted selection on demo exit and on any transient empty response.
       setAvailableBrains: (brains) => set({ availableBrains: brains }),
-      loadBrains: async (override?) => {
+      loadBrains: async () => {
         const { config } = get();
-        const client = createTheBrainClient({
-          baseUrl: override?.baseUrl ?? config.baseUrl,
-          apiKey: override?.apiKey ?? config.apiKey,
+        const client = createTheBrainClientForMode({
+          config,
+          isDemoActive: useUIStore.getState().isDemoActive,
         });
         const data = await client.fetchBrains();
         const normalized = Array.isArray(data)
@@ -161,16 +163,30 @@ export const useConfigStore = create<ConfigState>()(
       },
       testApiConnection: async (override) => {
         const { config } = get();
-        const baseUrl = override?.baseUrl ?? config.baseUrl;
-        const apiKey = override?.apiKey ?? config.apiKey;
-        const client = createTheBrainClient({ baseUrl, apiKey });
+        const isDemoActive = useUIStore.getState().isDemoActive;
+
+        // Explicit user diagnostic always runs against the given host.
+        if (!override && isDemoActive) {
+          // During demo mode the real API is intentionally unreachable —
+          // exit demo mode first to test your configured endpoint.
+          throw new Error('Exit demo mode to test the real API connection.');
+        }
+
+        // Resolve once: demo → DEMO_BASE_URL/''; otherwise real config.
+        // Override wins per-field. Record what was actually tested.
+        const resolved = resolveClientOptions({ config, isDemoActive, override });
+        const client = createTheBrainClientForMode({
+          config,
+          isDemoActive,
+          override: resolved,
+        });
 
         set({ apiConnectionStatus: 'testing' });
         try {
           await client.getAppState();
           set({
             apiConnectionStatus: 'connected',
-            lastTestedConfig: { baseUrl, apiKey },
+            lastTestedConfig: { baseUrl: resolved.baseUrl, apiKey: resolved.apiKey },
           });
         } catch (err) {
           set({ apiConnectionStatus: 'disconnected' });
@@ -178,10 +194,18 @@ export const useConfigStore = create<ConfigState>()(
         }
       },
       checkApiConnection: async () => {
+        // Background health check must not hit the real server while demoing.
+        const isDemoActive = useUIStore.getState().isDemoActive;
+        if (isDemoActive) {
+          return;
+        }
         const { config } = get();
         set({ apiConnectionStatus: 'testing' });
         try {
-          const client = createTheBrainClient({ baseUrl: config.baseUrl, apiKey: config.apiKey });
+          const client = createTheBrainClientForMode({
+            config,
+            isDemoActive,
+          });
           await client.getAppState();
           set({
             apiConnectionStatus: 'connected',
@@ -194,6 +218,10 @@ export const useConfigStore = create<ConfigState>()(
       },
       setApiConnectionStatus: (status) => set({ apiConnectionStatus: status }),
       startApiPolling: (intervalMs?) => {
+        // Never poll the real server while demo mode is active.
+        if (useUIStore.getState().isDemoActive) {
+          return;
+        }
         if (intervalMs !== undefined) {
           get().setPollingIntervalMs(intervalMs);
         }

@@ -4,6 +4,7 @@ import { ConfigModal } from './ConfigModal';
 import { server } from '@/data/mocks/node.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
 
 vi.mock('@/lib/toast', () => ({ showNotification: vi.fn() }));
@@ -24,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   server.close();
+  useUIStore.setState({ isDemoActive: false });
 });
 
 const renderModal = (open = true) => render(<ConfigModal open={open} onClose={vi.fn()} />);
@@ -99,5 +101,23 @@ describe('ConfigModal', () => {
     expect(
       (screen.getByPlaceholderText('Enter Bearer token if required...') as HTMLInputElement).value
     ).toBe('secret-token');
+  });
+
+  it('disables Save/Test and inputs while demo mode is active', () => {
+    useUIStore.setState({ isDemoActive: true });
+    renderModal();
+
+    const saveBtn = screen.getByRole('button', { name: 'Save Settings' });
+    const testBtn = screen.getByRole('button', { name: 'Test Endpoint' });
+    const baseUrlInput = screen.getByPlaceholderText('/api/v2') as HTMLInputElement;
+    const apiKeyInput = screen.getByPlaceholderText(
+      'Enter Bearer token if required...'
+    ) as HTMLInputElement;
+
+    expect(saveBtn.hasAttribute('disabled')).toBe(true);
+    expect(testBtn.hasAttribute('disabled')).toBe(true);
+    expect(baseUrlInput.disabled).toBe(true);
+    expect(apiKeyInput.disabled).toBe(true);
+    expect(screen.getByText(/Demo mode is active/)).toBeDefined();
   });
 });

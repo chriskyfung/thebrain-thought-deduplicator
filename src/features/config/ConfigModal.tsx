@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
 import { Activity, Settings, X } from 'lucide-react';
 
@@ -17,11 +18,13 @@ export function ConfigModal({ open, onClose }: ConfigModalProps) {
 
 function ConfigModalForm({ onClose }: { onClose: () => void }) {
   const { config, setConfig, saveConfig, loadBrains, testApiConnection } = useConfigStore();
+  const isDemoActive = useUIStore((state) => state.isDemoActive);
   const [baseUrl, setBaseUrl] = React.useState<string>(config.baseUrl);
   const [apiKey, setApiKey] = React.useState<string>(config.apiKey || '');
   const [isSaving, setIsSaving] = React.useState(false);
 
   const handleSave = async () => {
+    if (isDemoActive) return;
     setIsSaving(true);
     try {
       setConfig({ baseUrl, apiKey }); // must precede loadBrains (store-driven fetch)
@@ -46,6 +49,7 @@ function ConfigModalForm({ onClose }: { onClose: () => void }) {
   };
 
   const handleTest = async () => {
+    if (isDemoActive) return;
     try {
       await testApiConnection({ baseUrl, apiKey });
       showNotification('Connection Test', 'Successfully reached the API endpoint.', 'success');
@@ -87,7 +91,8 @@ function ConfigModalForm({ onClose }: { onClose: () => void }) {
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="/api/v2"
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-slate-200 focus:border-indigo-500 focus:outline-none"
+              disabled={isDemoActive}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-slate-200 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <p className="mt-1 text-[10px] text-slate-500">
               Proxied local (recommended): /api/v2 for the current API or /api for v1 on older
@@ -107,7 +112,8 @@ function ConfigModalForm({ onClose }: { onClose: () => void }) {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Enter Bearer token if required..."
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-slate-200 focus:border-indigo-500 focus:outline-none"
+              disabled={isDemoActive}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-slate-200 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 
@@ -116,12 +122,20 @@ function ConfigModalForm({ onClose }: { onClose: () => void }) {
               Brains are discovered automatically when you save.
             </p>
           </div>
+
+          {isDemoActive && (
+            <p className="mt-1 text-[10px] text-rose-400">
+              Demo mode is active — API settings cannot be changed. Exit demo mode to modify
+              endpoint settings.
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-2">
           <button
             onClick={handleTest}
-            className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700"
+            disabled={isDemoActive}
+            className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Activity className="h-3.5 w-3.5" />
             <span>Test Endpoint</span>
@@ -129,7 +143,7 @@ function ConfigModalForm({ onClose }: { onClose: () => void }) {
 
           <button
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || isDemoActive}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? 'Saving…' : 'Save Settings'}
