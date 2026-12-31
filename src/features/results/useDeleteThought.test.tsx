@@ -229,5 +229,44 @@ describe('useDeleteThought', () => {
       // Factory routes demo → DEMO_BASE_URL, empty key
       expect(mockDeleteThought).toHaveBeenCalledWith('brain-alpha-001', 'th-a-101');
     });
+
+    it('uses the click-time config/demo snapshot even if flipped before confirm', async () => {
+      // Start non-demo with a real (custom) host, click delete, then flip to demo
+      // before confirming. The factory must use the click-time snapshot.
+      useUIStore.setState({ isDemoActive: false });
+      useConfigStore.setState({
+        config: {
+          baseUrl: 'http://localhost:11522',
+          apiKey: '',
+          brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+          brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+        },
+      });
+
+      render(<TestComponent />);
+      fireEvent.click(screen.getByRole('button', { name: 'Del Left (A)' }));
+
+      // Flip flag + config after the click, before confirm.
+      useUIStore.setState({ isDemoActive: true });
+      useConfigStore.setState({ config: demoConfig });
+
+      const { onConfirm } = useUIStore.getState();
+      await act(async () => {
+        onConfirm!();
+      });
+
+      expect(mockCreateTheBrainClientForMode).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          config: {
+            baseUrl: 'http://localhost:11522',
+            apiKey: '',
+            brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+            brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+          },
+          isDemoActive: false,
+        })
+      );
+      expect(mockDeleteThought).toHaveBeenCalledWith('brain-alpha-001', 'th-a-101');
+    });
   });
 });

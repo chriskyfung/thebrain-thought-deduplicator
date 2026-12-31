@@ -16,7 +16,7 @@ export interface UseDemoModeParams {
   scan: (overrides?: Pick<ScanMutationVariables, 'allowEmptyQuery'>) => void;
   setBrain: (side: 'A' | 'B', brain: { id: string; name: string }) => void;
   setAvailableBrains: (brains: Array<{ id: string; name: string }>) => void;
-  loadBrains: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
+  loadBrains: () => Promise<void>;
   restoreConfig: (snapshot: Config) => void;
   startApiPolling: () => void;
   stopApiPolling: () => void;
@@ -94,7 +94,7 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
       // Flag first — synchronous Zustand write — so loadBrains and the
       // auto-scan both resolve through DEMO_BASE_URL instead of real config.
       setIsDemoActive(true);
-      await loadBrains({});
+      await loadBrains();
 
       const state = useConfigStore.getState();
       const currentConfig = state.config;
@@ -178,7 +178,8 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
   };
 
   const toggleDemoMode = () => {
-    if (isDemoActive) {
+    // Same-tick-safe read so a rapid toggle sees the current flag.
+    if (useUIStore.getState().isDemoActive) {
       void exitDemoMode();
     } else {
       void startDemoMode();

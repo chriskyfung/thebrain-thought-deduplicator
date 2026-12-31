@@ -47,10 +47,11 @@ export function useDeleteThought() {
         return;
       }
 
-      const brainId = side === 'A' ? config.brainA.id : config.brainB.id;
+      const configAtClick = useConfigStore.getState().config;
+      const brainId = side === 'A' ? configAtClick.brainA.id : configAtClick.brainB.id;
       const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
       const thoughtName = side === 'A' ? pair.thoughtA.name : pair.thoughtB.name;
-      const brainLabel = side === 'A' ? config.brainA.label : config.brainB.label;
+      const brainLabel = side === 'A' ? configAtClick.brainA.label : configAtClick.brainB.label;
       const status = side === 'A' ? 'deleted_a' : 'deleted_b';
       const isDemoAtClick = useUIStore.getState().isDemoActive;
 
@@ -62,7 +63,7 @@ export function useDeleteThought() {
         async () => {
           try {
             const client = createTheBrainClientForMode({
-              config: useConfigStore.getState().config,
+              config: configAtClick,
               isDemoActive: isDemoAtClick,
             });
             await client.deleteThought(brainId, thoughtId);

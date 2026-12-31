@@ -84,7 +84,7 @@ interface ConfigState {
   restoreConfig: (snapshot: Config) => void;
   setBrain: (side: 'A' | 'B', brain: { id: string; name: string }) => void;
   setAvailableBrains: (brains: Array<{ id: string; name: string }>) => void;
-  loadBrains: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
+  loadBrains: () => Promise<void>;
   saveConfig: () => void;
   testApiConnection: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
   checkApiConnection: () => Promise<void>;
