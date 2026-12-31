@@ -1,6 +1,6 @@
 import { http, type HttpHandler } from 'msw';
 import { MOCK_BRAINS, MOCK_DATA_THOUGHTS_A, MOCK_DATA_THOUGHTS_B } from './fixtures.js';
-import { DEMO_BASE_URL } from './demoBase.js';
+import { DEMO_BASE_URL } from '@/lib/demoBase.js';
 
 const DEMO_BARE_BASE = DEMO_BASE_URL.replace(/\/api$/, '');
 

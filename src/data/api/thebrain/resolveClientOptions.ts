@@ -1,5 +1,5 @@
 import { createTheBrainClient } from './client.js';
-import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
+import { DEMO_BASE_URL } from '@/lib/demoBase.js';
 
 export interface ClientConfigLike {
   baseUrl: string;

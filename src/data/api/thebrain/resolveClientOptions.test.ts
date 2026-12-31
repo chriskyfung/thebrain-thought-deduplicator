@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveClientOptions } from './resolveClientOptions.js';
-import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
+import { DEMO_BASE_URL } from '@/lib/demoBase.js';
 
 const realConfig = {
   baseUrl: 'http://[IP_ADDRESS]:9999/api',
