@@ -10,11 +10,13 @@ interface UIState {
   confirmTitle: string;
   confirmMessage: string;
   onConfirm: (() => void) | null;
+  isDemoActive: boolean;
   setConfigModalOpen: (open: boolean) => void;
   setCompareModalOpen: (open: boolean, pairId: string | null) => void;
   setMergeModalOpen: (open: boolean, pairId?: string | null) => void;
   setConfirmModal: (open: boolean, title: string, message: string, onConfirm: () => void) => void;
   setActivePairId: (id: string | null) => void;
+  setIsDemoActive: (v: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -27,6 +29,8 @@ export const useUIStore = create<UIState>((set) => ({
   confirmTitle: '',
   confirmMessage: '',
   onConfirm: null,
+  isDemoActive: false,
+  setIsDemoActive: (v) => set({ isDemoActive: v }),
   setConfigModalOpen: (open) => set({ configModalOpen: open }),
   setCompareModalOpen: (open, pairId) => set({ compareModalOpen: open, activePairId: pairId }),
   setMergeModalOpen: (open, pairId) => set({ mergeModalOpen: open, mergePairId: pairId }),

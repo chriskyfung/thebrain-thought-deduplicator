@@ -54,6 +54,12 @@ vi.mock('@/data/api/thebrain/index.js', () => ({
     fetchThoughtNote: vi.fn(),
     getAppState: vi.fn(),
   })),
+  createTheBrainClientForMode: vi.fn(() => ({
+    searchThoughts: vi.fn(),
+    fetchThoughtGraph: vi.fn(),
+    fetchThoughtNote: vi.fn(),
+    getAppState: vi.fn(),
+  })),
 }));
 
 vi.mock('./inspectPair.js', () => ({
