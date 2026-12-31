@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { handlers } from '@/data/mocks/handlers.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
+import { DEMO_BASE_URL } from '@/lib/demoBase.js';
 import { useConfigStore, migrateConfigState } from './configStore.js';
 import { useUIStore } from '@/state/uiStore.js';
 import type { Config } from './configStore.js';
@@ -203,6 +204,7 @@ describe('configStore demo mode', () => {
   });
 
   it('startApiPolling schedules nothing while demo is active', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
     vi.useFakeTimers();
     try {
       useConfigStore.getState().startApiPolling();
@@ -210,6 +212,8 @@ describe('configStore demo mode', () => {
     } finally {
       vi.useRealTimers();
     }
+    expect(checkSpy).not.toHaveBeenCalled();
+    checkSpy.mockRestore();
   });
 
   it('testApiConnection without override throws while demo is active', async () => {
@@ -238,6 +242,26 @@ describe('configStore demo mode', () => {
     ).resolves.toBeUndefined();
     expect(useConfigStore.getState().lastTestedConfig).toEqual({
       baseUrl: 'http://localhost:8001/api',
+      apiKey: '',
+    });
+  });
+
+  it('testApiConnection records DEMO_BASE_URL plus override apiKey for apiKey-only override', async () => {
+    // Partial override in demo: real host is stripped, override apiKey kept.
+    await expect(
+      useConfigStore.getState().testApiConnection({ apiKey: 'override-key' })
+    ).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: DEMO_BASE_URL,
+      apiKey: 'override-key',
+    });
+  });
+
+  it('testApiConnection with an empty override still runs (no throw) and records demo options', async () => {
+    // Empty override is truthy, so it is not treated as absent; real config is stripped.
+    await expect(useConfigStore.getState().testApiConnection({})).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: DEMO_BASE_URL,
       apiKey: '',
     });
   });

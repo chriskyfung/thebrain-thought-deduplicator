@@ -21,9 +21,6 @@ vi.mock('@/features/scan/ScanControllerContext', () => ({
 }));
 
 vi.mock('@/data/api/thebrain/index.js', () => ({
-  createTheBrainClient: vi.fn(() => ({
-    deleteThought: vi.fn().mockResolvedValue({ success: true }),
-  })),
   createTheBrainClientForMode: vi.fn(() => ({
     deleteThought: mockDeleteThought,
   })),
