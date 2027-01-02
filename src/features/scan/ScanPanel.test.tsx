@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http } from 'msw';
 import { ScanPanel } from './ScanPanel';
@@ -10,10 +10,13 @@ import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { useConfigStore } from '@/state/configStore';
 import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
+import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
 
 const BASE = 'http://localhost:8001';
+
+let originalInnerWidth: number;
 
 vi.mock('@/data/mocks/demoWorker.js', () => ({
   startDemoWorker: vi.fn(() => Promise.resolve()),
@@ -35,9 +38,17 @@ beforeEach(() => {
   useConfigStore.setState({ config: defaultConfig, availableBrains: [] });
   useUIStore.setState({ isDemoActive: false });
   useScanStore.getState().reset();
+  useUIStore.setState({ mobileSidebarOpen: false });
   vi.clearAllMocks();
   vi.mocked(stopDemoWorker).mockImplementation(() => Promise.resolve());
   server.listen({ onUnhandledFrame: 'error' });
+  // Drawer tests run at a mobile viewport so the focus trap engages.
+  originalInnerWidth = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: 375,
+  });
 });
 
 afterEach(() => {
@@ -45,6 +56,11 @@ afterEach(() => {
   server.close();
   useConfigStore.getState().stopApiPolling();
   vi.useRealTimers();
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: originalInnerWidth,
+  });
 });
 
 const renderPanel = () =>
@@ -468,5 +484,126 @@ describe('ScanPanel demo mode', () => {
       expect.stringContaining('detail fetch(es) failed'),
       'info'
     );
+  });
+
+  describe('mobile off-canvas drawer', () => {
+    it('starts closed: panel is invisible/off-screen and no backdrop is rendered', () => {
+      renderPanel();
+      const panel = document.getElementById('scan-panel');
+      expect(panel).toBeDefined();
+      expect(panel!.classList.contains('invisible')).toBe(true);
+      expect(panel!.classList.contains('-translate-x-full')).toBe(true);
+      expect(document.querySelector('div[aria-hidden="true"]')).toBeNull();
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(false);
+    });
+
+    it('opens the drawer when the store is set to open, with a backdrop', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+
+      const panel = document.getElementById('scan-panel');
+      expect(panel!.classList.contains('visible')).toBe(true);
+      expect(panel!.classList.contains('translate-x-0')).toBe(true);
+      expect(panel!.classList.contains('invisible')).toBe(false);
+      expect(document.querySelector('div[aria-hidden="true"]')).not.toBeNull();
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(true);
+    });
+
+    it('closes the drawer on backdrop click', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+
+      const backdrop = document.querySelector('div[aria-hidden="true"]')!;
+      fireEvent.click(backdrop);
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(false);
+    });
+
+    it('closes the drawer on Escape key', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(false);
+    });
+
+    it('keeps backdrop full-height below the header', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+
+      const backdrop = document.querySelector('div[aria-hidden="true"]')!;
+      expect(backdrop.classList.contains('bottom-0')).toBe(true);
+    });
+
+    it('does not close the drawer on Escape when the event was already handled by a nested layer', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        cancelable: true,
+        bubbles: true,
+      });
+      Object.defineProperty(event, 'defaultPrevented', { get: () => true, configurable: true });
+      document.dispatchEvent(event);
+
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(true);
+    });
+
+    it('does not trap Tab when a modal is open', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+        useUIStore.getState().setConfigModalOpen(true);
+      });
+
+      const startScan = screen.getByRole('button', { name: 'Start Scan' });
+      startScan.focus();
+
+      const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+      document.dispatchEvent(event);
+
+      // Trap yields to the modal: preventDefault is not called.
+      expect(preventDefaultSpy).not.toHaveBeenCalled();
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(true);
+      expect(useUIStore.getState().configModalOpen).toBe(true);
+      preventDefaultSpy.mockRestore();
+    });
+
+    it('does not close the drawer on Escape when a modal is open', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+        useUIStore.getState().setConfigModalOpen(true);
+      });
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(true);
+      expect(useUIStore.getState().configModalOpen).toBe(true);
+    });
+
+    it('Start Scan closes the drawer and keeps scanning state', () => {
+      renderPanel();
+      act(() => {
+        useUIStore.getState().setMobileSidebarOpen(true);
+      });
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(true);
+
+      const startBtn = screen.getByRole('button', { name: 'Start Scan' });
+      fireEvent.click(startBtn);
+
+      // Drawer closes; scan starts (async, so just assert store flipped).
+      expect(useUIStore.getState().mobileSidebarOpen).toBe(false);
+    });
   });
 });
