@@ -10,7 +10,6 @@ import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { useConfigStore } from '@/state/configStore';
 import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
-import { useUIStore } from '@/state/uiStore';
 import { showNotification } from '@/lib/toast';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
 
