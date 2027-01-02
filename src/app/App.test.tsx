@@ -37,6 +37,7 @@ async function loadAppModules() {
     mergePairId: null,
     confirmModalOpen: false,
     activePairId: null,
+    mobileSidebarOpen: false,
   });
 
   return { App, useUIStore, useConfigStore, useScanStore };
