@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
 import { useConfigStore } from '@/state/configStore';
-import { createTheBrainClient } from '@/data/api/thebrain/index.js';
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
 import { showNotification } from '@/lib/toast';
 import { Check, GitMerge } from 'lucide-react';
 
@@ -26,9 +26,9 @@ export function MergeModal({ open, onClose }: MergeModalProps) {
   const handleMerge = async () => {
     if (!pair) return;
     try {
-      const client = createTheBrainClient({
-        baseUrl: config.baseUrl,
-        apiKey: config.apiKey,
+      const client = createTheBrainClientForMode({
+        config,
+        isDemoActive: useUIStore.getState().isDemoActive,
       });
       await client.deleteThought(config.brainB.id, pair.thoughtB.id);
       // Mark pair as merged via store

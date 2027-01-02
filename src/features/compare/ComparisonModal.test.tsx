@@ -10,6 +10,8 @@ import { makeDuplicatePair } from '@/test/makeDuplicatePair.js';
 
 const samplePair = makeDuplicatePair();
 
+const mockDeleteThought = vi.hoisted(() => vi.fn().mockResolvedValue({ success: true }));
+
 vi.mock('@/features/scan/ScanControllerContext', () => ({
   useScanController: () => ({
     startDemoMode: vi.fn(),
@@ -18,26 +20,14 @@ vi.mock('@/features/scan/ScanControllerContext', () => ({
   }),
 }));
 
-vi.mock('@/data/api/thebrain/index.js', () => {
-  return {
-    createTheBrainClient: vi.fn(() => {
-      return {
-        deleteThought: vi.fn().mockResolvedValue({ success: true }),
-      };
-    }),
-  };
-});
+vi.mock('@/data/api/thebrain/index.js', () => ({
+  createTheBrainClientForMode: vi.fn(() => ({
+    deleteThought: mockDeleteThought,
+  })),
+}));
 
 vi.mock('@/lib/toast', () => ({
   showNotification: vi.fn(),
-}));
-
-const mockDeleteThought = vi.fn().mockResolvedValue({ success: true });
-
-vi.mock('@/data/api/thebrain/index.js', () => ({
-  createTheBrainClient: vi.fn(() => ({
-    deleteThought: mockDeleteThought,
-  })),
 }));
 
 beforeEach(() => {

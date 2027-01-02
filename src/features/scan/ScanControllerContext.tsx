@@ -5,6 +5,7 @@ import type { DiscoveryMode } from '@/domain/discovery/discovery.js';
 import { useScanRun } from './useScanRun.js';
 import { useDemoMode } from './useDemoMode.js';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
 
 interface ScanControllerValue {
@@ -62,7 +63,7 @@ export function ScanControllerProvider({ children }: { children: React.ReactNode
   const [sweepMaxResults, setSweepMaxResults] = React.useState(100);
   const [batchCharset, setBatchCharset] = React.useState('aeioust');
 
-  const [isDemoActive, setIsDemoActive] = React.useState(false);
+  const isDemoActive = useUIStore((state) => state.isDemoActive);
 
   const form = {
     mode,
@@ -73,14 +74,11 @@ export function ScanControllerProvider({ children }: { children: React.ReactNode
     sweepDelay,
     sweepMaxResults,
     batchCharset,
-    isDemoActive: () => isDemoActive,
   };
 
   const { scan: triggerScan, handleScan, handleCancel } = useScanRun(form);
 
   const { isDemoStarting, toggleDemoMode, startDemoMode } = useDemoMode({
-    isDemoActive,
-    setIsDemoActive,
     scan: triggerScan,
     setBrain,
     setAvailableBrains,

@@ -6,11 +6,11 @@ import { compare } from '@/domain/comparison/index.js';
 import { normalizeGraph } from '@/domain/thought/normalize.js';
 import type { DuplicatePair } from '@/domain/comparison/index.js';
 import type { ThoughtId } from '@/domain/thought/thought.js';
-import { createTheBrainClient } from '@/data/api/thebrain/index.js';
-import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
 import { inspectPair, computeAvailability, type DetailFailure } from './inspectPair.js';
 import { showNotification } from '@/lib/toast';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
 
 export interface ScanMutationVariables {
@@ -34,7 +34,6 @@ export interface ScanFormValues {
   sweepDelay: number;
   sweepMaxResults: number;
   batchCharset: string;
-  isDemoActive: () => boolean;
 }
 
 export function useScanRun(form: ScanFormValues) {
@@ -60,10 +59,9 @@ export function useScanRun(form: ScanFormValues) {
 
       const strategy = STRATEGY_REGISTRY[m];
       const { config: currentConfig } = useConfigStore.getState();
-      const demo = form.isDemoActive();
-      const client = createTheBrainClient({
-        baseUrl: demo ? DEMO_BASE_URL : currentConfig.baseUrl,
-        apiKey: demo ? '' : currentConfig.apiKey,
+      const client = createTheBrainClientForMode({
+        config: currentConfig,
+        isDemoActive: useUIStore.getState().isDemoActive,
       });
 
       const result = await strategy.run({

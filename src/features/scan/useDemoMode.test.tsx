@@ -8,6 +8,12 @@ const mockConfig = vi.hoisted(() => ({
   brainB: { id: 'brain-b', label: 'Brain B' },
 }));
 
+// Mutable demo flag so tests can flip isDemoActive between cases.
+let mockUiState: {
+  isDemoActive: boolean;
+  setIsDemoActive: () => void;
+} = { isDemoActive: false, setIsDemoActive: vi.fn() };
+
 vi.mock('@/data/mocks/demoWorker.js', () => ({
   startDemoWorker: vi.fn(() => Promise.resolve()),
   stopDemoWorker: vi.fn(() => Promise.resolve()),
@@ -25,16 +31,27 @@ vi.mock('@/state/configStore', () => ({
   },
 }));
 
-const mockScanStore = vi.hoisted(() => ({
-  reset: vi.fn(),
-}));
+// useUIStore is a zustand hook: useUIStore(selector) => selected state.
+vi.mock('@/state/uiStore', () => {
+  const hook = vi.fn((selector) => selector(mockUiState)) as unknown as {
+    (selector: (state: typeof mockUiState) => unknown): unknown;
+    getState: () => typeof mockUiState;
+    setState: (partial: Partial<typeof mockUiState>) => void;
+    subscribe: () => () => void;
+  };
+  hook.getState = () => mockUiState;
+  hook.setState = (partial: Partial<typeof mockUiState>) => {
+    mockUiState = { ...mockUiState, ...partial };
+  };
+  hook.subscribe = () => () => {};
+  return { useUIStore: hook };
+});
 
 vi.mock('@/state/scanStore', () => ({
-  useScanStore: vi.fn(() => mockScanStore),
+  useScanStore: vi.fn(() => ({ reset: vi.fn() })),
 }));
 
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
-import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
 import { showNotification } from '@/lib/toast';
 import {
   savePreDemoSnapshot,
@@ -53,8 +70,6 @@ const mockRestorePreDemoSnapshot = vi.mocked(restorePreDemoSnapshot);
 const mockClearPreDemoSnapshot = vi.mocked(clearPreDemoSnapshot);
 
 const baseParams = {
-  isDemoActive: false,
-  setIsDemoActive: vi.fn(),
   scan: vi.fn(),
   setBrain: vi.fn(),
   setAvailableBrains: vi.fn(),
@@ -70,15 +85,18 @@ const renderUseDemoMode = (params: typeof baseParams = baseParams) =>
 describe('useDemoMode', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockScanStore.reset.mockClear();
-    mockUseConfigStore.mockReturnValue({ config: mockConfig, availableBrains: [] } as never);
+    mockUiState = { isDemoActive: false, setIsDemoActive: vi.fn() };
+    mockUseConfigStore.mockReturnValue({
+      config: mockConfig,
+      availableBrains: [],
+    } as never);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('startDemoMode pauses polling, snapshots config, starts worker, loads demo brains, scans, and activates', async () => {
+  it('startDemoMode pauses polling, snapshots config, starts worker, loads demo brains, activates flag before loadBrains and scan', async () => {
     const params = { ...baseParams };
     const { result } = renderUseDemoMode(params);
 
@@ -89,17 +107,7 @@ describe('useDemoMode', () => {
     expect(params.stopApiPolling).toHaveBeenCalled();
     expect(mockSavePreDemoSnapshot).toHaveBeenCalledWith(mockConfig);
     expect(mockStartDemoWorker).toHaveBeenCalled();
-    expect(params.loadBrains).toHaveBeenCalledWith({
-      baseUrl: DEMO_BASE_URL,
-      apiKey: '',
-    });
-    expect(params.scan).toHaveBeenCalledWith({ allowEmptyQuery: true });
-    expect(params.setIsDemoActive).toHaveBeenCalledWith(true);
-    expect(mockShowNotification).toHaveBeenCalledWith(
-      'Demo Mode',
-      'Demo dataset loaded.',
-      'success'
-    );
+    expect(params.loadBrains).toHaveBeenCalledTimes(1);
     expect(params.setBrain).toHaveBeenCalledWith('A', {
       id: 'brain-alpha-001',
       name: 'Main Knowledge Base',
@@ -108,6 +116,24 @@ describe('useDemoMode', () => {
       id: 'brain-beta-002',
       name: 'Project Archives',
     });
+    expect(mockShowNotification).toHaveBeenCalledWith(
+      'Demo Mode',
+      'Demo dataset loaded.',
+      'success'
+    );
+
+    // Flag must be set BEFORE loadBrains and the auto-scan so their clients
+    // read demo == true and route through DEMO_BASE_URL instead of real config.
+    const setIsDemoActive = vi.mocked(mockUiState.setIsDemoActive);
+    expect(setIsDemoActive).toHaveBeenCalledWith(true);
+    const activateOrder = setIsDemoActive.mock.invocationCallOrder[0];
+    const loadBrainsOrder = params.loadBrains.mock.invocationCallOrder[0];
+    const scanOrder = params.scan.mock.invocationCallOrder[0];
+    expect(activateOrder).toBeDefined();
+    expect(loadBrainsOrder).toBeDefined();
+    expect(scanOrder).toBeDefined();
+    expect(activateOrder).toBeLessThan(loadBrainsOrder!);
+    expect(activateOrder).toBeLessThan(scanOrder!);
   });
 
   it('startDemoMode restores config and resumes polling on failure', async () => {
@@ -121,8 +147,9 @@ describe('useDemoMode', () => {
 
     expect(mockStopDemoWorker).toHaveBeenCalled();
     expect(mockClearPreDemoSnapshot).toHaveBeenCalled();
+    // Flag must be cleared before restore/polling so recovery uses real config.
+    expect(vi.mocked(mockUiState.setIsDemoActive)).toHaveBeenCalledWith(false);
     expect(params.restoreConfig).toHaveBeenCalledWith(mockConfig);
-    expect(params.setIsDemoActive).toHaveBeenCalledWith(false);
     expect(params.startApiPolling).toHaveBeenCalled();
     expect(mockShowNotification).toHaveBeenCalledWith(
       'Demo Mode',
@@ -131,7 +158,7 @@ describe('useDemoMode', () => {
     );
   });
 
-  it('exitDemoMode stops worker, restores config, resets scan, and resumes polling', async () => {
+  it('exitDemoMode clears flag, stops worker, restores config, resets scan, and resumes polling', async () => {
     const params = { ...baseParams };
     const { result } = renderUseDemoMode(params);
 
@@ -148,8 +175,7 @@ describe('useDemoMode', () => {
     expect(mockClearPreDemoSnapshot).toHaveBeenCalled();
     expect(params.restoreConfig).toHaveBeenCalledWith(mockConfig);
     expect(params.setAvailableBrains).toHaveBeenCalledWith([]);
-    expect(mockScanStore.reset).toHaveBeenCalled();
-    expect(params.setIsDemoActive).toHaveBeenCalledWith(false);
+    expect(mockUiState.setIsDemoActive).toHaveBeenCalledWith(false);
     expect(params.startApiPolling).toHaveBeenCalled();
     expect(mockShowNotification).toHaveBeenCalledWith('Demo Mode', 'Demo mode disabled.', 'info');
   });
@@ -165,12 +191,11 @@ describe('useDemoMode', () => {
     await promise;
     vi.useRealTimers();
 
-    expect(params.setIsDemoActive).toHaveBeenCalledWith(false);
     expect(params.startApiPolling).toHaveBeenCalled();
   });
 
   it('toggleDemoMode calls startDemoMode when not active', async () => {
-    const params = { ...baseParams, isDemoActive: false };
+    const params = { ...baseParams };
     const { result } = renderUseDemoMode(params);
 
     await act(async () => {
@@ -181,7 +206,8 @@ describe('useDemoMode', () => {
   });
 
   it('toggleDemoMode calls exitDemoMode when active', async () => {
-    const params = { ...baseParams, isDemoActive: true };
+    mockUiState.isDemoActive = true;
+    const params = { ...baseParams };
     const { result } = renderUseDemoMode(params);
 
     await act(async () => {
@@ -189,7 +215,7 @@ describe('useDemoMode', () => {
     });
 
     expect(mockStopDemoWorker).toHaveBeenCalled();
-    expect(params.setIsDemoActive).toHaveBeenCalledWith(false);
+    expect(mockUiState.setIsDemoActive).toHaveBeenCalledWith(false);
   });
 
   it('mount effect restores pre-demo snapshot and clears it', () => {

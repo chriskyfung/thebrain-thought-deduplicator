@@ -48,7 +48,7 @@ vi.mock('@/domain/discovery/registry.js', () => ({
 }));
 
 vi.mock('@/data/api/thebrain/index.js', () => ({
-  createTheBrainClient: vi.fn(() => ({
+  createTheBrainClientForMode: vi.fn(() => ({
     searchThoughts: vi.fn(),
     fetchThoughtGraph: vi.fn(),
     fetchThoughtNote: vi.fn(),

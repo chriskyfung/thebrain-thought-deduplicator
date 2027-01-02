@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { useConfigStore } from '@/state/configStore';
 import { useScanStore } from '@/state/scanStore';
 import { useUIStore } from '@/state/uiStore';
-import { createTheBrainClient } from '@/data/api/thebrain/index.js';
+import { createTheBrainClientForMode } from '@/data/api/thebrain/index.js';
 import { showNotification } from '@/lib/toast';
 import type { DuplicatePair } from '@/domain/comparison/index.js';
 
@@ -47,11 +47,13 @@ export function useDeleteThought() {
         return;
       }
 
-      const brainId = side === 'A' ? config.brainA.id : config.brainB.id;
+      const configAtClick = useConfigStore.getState().config;
+      const brainId = side === 'A' ? configAtClick.brainA.id : configAtClick.brainB.id;
       const thoughtId = side === 'A' ? pair.thoughtA.id : pair.thoughtB.id;
       const thoughtName = side === 'A' ? pair.thoughtA.name : pair.thoughtB.name;
-      const brainLabel = side === 'A' ? config.brainA.label : config.brainB.label;
+      const brainLabel = side === 'A' ? configAtClick.brainA.label : configAtClick.brainB.label;
       const status = side === 'A' ? 'deleted_a' : 'deleted_b';
+      const isDemoAtClick = useUIStore.getState().isDemoActive;
 
       // Open confirmation modal; onConfirm executes the API delete flow
       setConfirmModal(
@@ -60,9 +62,9 @@ export function useDeleteThought() {
         `Are you sure you want to delete thought "${thoughtName}" from ${brainLabel}?`,
         async () => {
           try {
-            const client = createTheBrainClient({
-              baseUrl: config.baseUrl,
-              apiKey: config.apiKey,
+            const client = createTheBrainClientForMode({
+              config: configAtClick,
+              isDemoActive: isDemoAtClick,
             });
             await client.deleteThought(brainId, thoughtId);
 

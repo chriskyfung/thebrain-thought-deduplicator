@@ -1,1 +1,1 @@
-export { createTheBrainClient } from './client.js';
+export { createTheBrainClientForMode } from './resolveClientOptions.js';

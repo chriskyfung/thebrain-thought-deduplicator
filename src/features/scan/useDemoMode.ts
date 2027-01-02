@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
-import { DEMO_BASE_URL } from '@/data/mocks/demoBase.js';
 import { showNotification } from '@/lib/toast';
 import {
   savePreDemoSnapshot,
@@ -9,16 +8,15 @@ import {
 } from './demoSnapshot.js';
 import type { Config } from '@/state/configStore';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
 import type { ScanMutationVariables } from './useScanRun.js';
 
 export interface UseDemoModeParams {
-  isDemoActive: boolean;
-  setIsDemoActive: (v: boolean) => void;
   scan: (overrides?: Pick<ScanMutationVariables, 'allowEmptyQuery'>) => void;
   setBrain: (side: 'A' | 'B', brain: { id: string; name: string }) => void;
   setAvailableBrains: (brains: Array<{ id: string; name: string }>) => void;
-  loadBrains: (override?: { baseUrl?: string; apiKey?: string }) => Promise<void>;
+  loadBrains: () => Promise<void>;
   restoreConfig: (snapshot: Config) => void;
   startApiPolling: () => void;
   stopApiPolling: () => void;
@@ -51,8 +49,6 @@ async function stopDemoWorkerWithTimeout(timeoutMs = 2_500): Promise<void> {
 
 export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
   const {
-    isDemoActive,
-    setIsDemoActive,
     scan,
     setBrain,
     setAvailableBrains,
@@ -65,6 +61,8 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
 
   const [isDemoStarting, setIsDemoStarting] = React.useState(false);
   const configSnapshot = React.useRef<{ config: Config } | null>(null);
+  const isDemoActive = useUIStore((state) => state.isDemoActive);
+  const setIsDemoActive = useUIStore((state) => state.setIsDemoActive);
 
   // Restore pre-demo config snapshot on mount, so a page reload mid-demo
   // boots with the user's real config rather than demo-overridden values.
@@ -93,7 +91,10 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
       configSnapshot.current = { config: useConfigStore.getState().config };
       savePreDemoSnapshot(configSnapshot.current.config);
       await startDemoWorker();
-      await loadBrains({ baseUrl: DEMO_BASE_URL, apiKey: '' });
+      // Flag first — synchronous Zustand write — so loadBrains and the
+      // auto-scan both resolve through DEMO_BASE_URL instead of real config.
+      setIsDemoActive(true);
+      await loadBrains();
 
       const state = useConfigStore.getState();
       const currentConfig = state.config;
@@ -106,7 +107,6 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
       }
 
       scan({ allowEmptyQuery: true });
-      setIsDemoActive(true);
       showNotification('Demo Mode', 'Demo dataset loaded.', 'success');
     } catch (err) {
       // Best-effort: demo shutdown must not mask the original error or skip
@@ -178,7 +178,8 @@ export function useDemoMode(params: UseDemoModeParams): UseDemoModeReturn {
   };
 
   const toggleDemoMode = () => {
-    if (isDemoActive) {
+    // Same-tick-safe read so a rapid toggle sees the current flag.
+    if (useUIStore.getState().isDemoActive) {
       void exitDemoMode();
     } else {
       void startDemoMode();

@@ -8,6 +8,7 @@ import { server } from '@/data/mocks/node.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
 import { startDemoWorker, stopDemoWorker } from '@/data/mocks/demoWorker.js';
 import { useConfigStore } from '@/state/configStore';
+import { useUIStore } from '@/state/uiStore';
 import { useScanStore } from '@/state/scanStore';
 import { showNotification } from '@/lib/toast';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
@@ -32,6 +33,7 @@ const defaultConfig = {
 
 beforeEach(() => {
   useConfigStore.setState({ config: defaultConfig, availableBrains: [] });
+  useUIStore.setState({ isDemoActive: false });
   useScanStore.getState().reset();
   vi.clearAllMocks();
   vi.mocked(stopDemoWorker).mockImplementation(() => Promise.resolve());
@@ -166,6 +168,30 @@ describe('ScanPanel demo mode', () => {
       expect.stringContaining('brains could not be refreshed'),
       'error'
     );
+  });
+
+  it('demo entry with a custom host routes scan + loadBrains through MSW, not the real server', async () => {
+    const customConfig = {
+      ...defaultConfig,
+      baseUrl: 'http://[IP_ADDRESS]:9999/api',
+      apiKey: 'sentinel-real-key',
+    };
+    useConfigStore.setState({ config: customConfig, availableBrains: [] });
+
+    renderPanel();
+
+    const demoBtn = screen.getByRole('button', { name: /Enable Demo Mode/ });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => {
+      expect(useScanStore.getState().isScanning).toBe(false);
+    });
+
+    // Demo populated pairs via MSW (demo host), not the custom host. Any
+    // request leaking to :9999 fails this test (onUnhandledFrame: 'error').
+    const pairs = useScanStore.getState().rawPairs;
+    expect(pairs).toHaveLength(4);
+    expect(useConfigStore.getState().availableBrains.length).toBe(MOCK_BRAINS.length);
   });
 
   it('restores pre-demo config after reload mid-demo', async () => {

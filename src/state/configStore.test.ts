@@ -4,7 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { handlers } from '@/data/mocks/handlers.js';
 import { MOCK_BRAINS } from '@/data/mocks/fixtures.js';
 import { LEGACY_API_BASE_URLS } from '@/lib/env.js';
+import { DEMO_BASE_URL } from '@/lib/demoBase.js';
 import { useConfigStore, migrateConfigState } from './configStore.js';
+import { useUIStore } from '@/state/uiStore.js';
 import type { Config } from './configStore.js';
 
 const server = setupServer(...handlers);
@@ -12,6 +14,7 @@ const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   server.resetHandlers();
+  useUIStore.setState({ isDemoActive: false });
   useConfigStore.setState({
     config: defaultTestConfig,
     availableBrains: [],
@@ -164,6 +167,103 @@ describe('configStore', () => {
     };
     useConfigStore.getState().restoreConfig(snapshot);
     expect(useConfigStore.getState().config).toEqual(snapshot);
+  });
+});
+
+describe('configStore demo mode', () => {
+  const demoConfig: Config = {
+    baseUrl: 'http://[IP_ADDRESS]:9999/api',
+    apiKey: 'sentinel-real-key',
+    brainA: { id: 'brain-alpha-001', label: 'Main Knowledge Base' },
+    brainB: { id: 'brain-beta-002', label: 'Project Archives' },
+  };
+
+  beforeEach(() => {
+    useUIStore.setState({ isDemoActive: true });
+    useConfigStore.setState({ config: demoConfig });
+  });
+
+  afterEach(() => {
+    useUIStore.setState({ isDemoActive: false });
+  });
+
+  it('loadBrains resolves demo brains through MSW even with a custom host', async () => {
+    await useConfigStore.getState().loadBrains();
+    const { availableBrains } = useConfigStore.getState();
+    expect(availableBrains.length).toBeGreaterThan(0);
+  });
+
+  it('checkApiConnection is a no-op while demo is active', async () => {
+    useConfigStore.setState({
+      apiConnectionStatus: 'disconnected',
+      lastTestedConfig: null,
+    });
+    await useConfigStore.getState().checkApiConnection();
+    expect(useConfigStore.getState().apiConnectionStatus).toBe('disconnected');
+    expect(useConfigStore.getState().lastTestedConfig).toBeNull();
+  });
+
+  it('startApiPolling schedules nothing while demo is active', async () => {
+    const checkSpy = vi.spyOn(useConfigStore.getState(), 'checkApiConnection');
+    vi.useFakeTimers();
+    try {
+      useConfigStore.getState().startApiPolling();
+      await vi.advanceTimersByTimeAsync(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(checkSpy).not.toHaveBeenCalled();
+    checkSpy.mockRestore();
+  });
+
+  it('testApiConnection without override throws while demo is active', async () => {
+    await expect(useConfigStore.getState().testApiConnection()).rejects.toThrow(/Exit demo mode/);
+  });
+
+  it('testApiConnection with override still runs against the override host while demo is active', async () => {
+    await expect(
+      useConfigStore.getState().testApiConnection({
+        baseUrl: 'http://localhost:8001/api',
+        apiKey: 'override-key',
+      })
+    ).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: 'http://localhost:8001/api',
+      apiKey: 'override-key',
+    });
+  });
+
+  it('testApiConnection records the resolved demo options, not the real config', async () => {
+    // Partial override in demo: baseUrl wins, real apiKey is stripped.
+    await expect(
+      useConfigStore.getState().testApiConnection({
+        baseUrl: 'http://localhost:8001/api',
+      })
+    ).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: 'http://localhost:8001/api',
+      apiKey: '',
+    });
+  });
+
+  it('testApiConnection records DEMO_BASE_URL plus override apiKey for apiKey-only override', async () => {
+    // Partial override in demo: real host is stripped, override apiKey kept.
+    await expect(
+      useConfigStore.getState().testApiConnection({ apiKey: 'override-key' })
+    ).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: DEMO_BASE_URL,
+      apiKey: 'override-key',
+    });
+  });
+
+  it('testApiConnection with an empty override still runs (no throw) and records demo options', async () => {
+    // Empty override is truthy, so it is not treated as absent; real config is stripped.
+    await expect(useConfigStore.getState().testApiConnection({})).resolves.toBeUndefined();
+    expect(useConfigStore.getState().lastTestedConfig).toEqual({
+      baseUrl: DEMO_BASE_URL,
+      apiKey: '',
+    });
   });
 });
 

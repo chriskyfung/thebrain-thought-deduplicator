@@ -133,6 +133,68 @@ describe('App lazy modals', () => {
     expect(screen.getByText('Merge Strategy Preview')).toBeDefined();
   });
 
+  it('reflects demo mode in the demo toggle', async () => {
+    const { App, useUIStore, useConfigStore } = await loadAppModules();
+    useUIStore.setState({ isDemoActive: true });
+    useConfigStore.setState({
+      config: {
+        ...defaultConfig,
+        baseUrl: 'http://[IP_ADDRESS]:9999/api',
+        apiKey: 'sentinel-key',
+      },
+    });
+    await renderApp(<App />);
+
+    expect(screen.getByRole('button', { name: /Disable Demo Mode/ })).toBeDefined();
+  });
+
+  it('builds the navigation client from demo options while demo is active', async () => {
+    const factoryCalls: Array<{
+      config: { baseUrl: string; apiKey: string };
+      isDemoActive: boolean;
+    }> = [];
+    vi.doMock('@/data/api/thebrain/index.js', () => ({
+      createTheBrainClientForMode: vi.fn((args) => {
+        factoryCalls.push(
+          args as { config: { baseUrl: string; apiKey: string }; isDemoActive: boolean }
+        );
+        return {
+          getAppState: vi.fn().mockResolvedValue(null),
+          openBrain: vi.fn().mockResolvedValue({ success: true }),
+          activateThought: vi.fn().mockResolvedValue({ success: true }),
+        };
+      }),
+    }));
+
+    const { App, useUIStore, useConfigStore } = await loadAppModules();
+    useUIStore.setState({ isDemoActive: true });
+    useConfigStore.setState({
+      config: {
+        ...defaultConfig,
+        baseUrl: 'http://[IP_ADDRESS]:9999/api',
+        apiKey: 'sentinel-key',
+      },
+    });
+    await renderApp(<App />);
+
+    // Demo active → factory called once with DEMO options.
+    expect(factoryCalls).toHaveLength(1);
+    expect(factoryCalls[0]).toEqual({
+      config: { baseUrl: 'http://[IP_ADDRESS]:9999/api', apiKey: 'sentinel-key' },
+      isDemoActive: true,
+    });
+
+    // Flip the flag off → memo rebuilds the client with real options.
+    useUIStore.setState({ isDemoActive: false });
+    await act(async () => {});
+
+    expect(factoryCalls).toHaveLength(2);
+    expect(factoryCalls[1]).toEqual({
+      config: { baseUrl: 'http://[IP_ADDRESS]:9999/api', apiKey: 'sentinel-key' },
+      isDemoActive: false,
+    });
+  });
+
   it('shows ModalLoadingFallback while a lazy modal chunk is loading', async () => {
     let resolveModal!: (mod: { ConfigModal: () => React.ReactNode }) => void;
     vi.doMock(
